@@ -1,10 +1,12 @@
 """Copia o addon para a pasta addon/ do repositório wow-ah-monitor (o mesmo do site) e, com --enviar, manda para o GitHub.
 
 Uso: python addon/repositorio.py [--enviar]
-Vai só o que não tem dado: nada de dgfneer_historico, de preço baixado nem do scan de exemplo dos testes.
+O histórico (dgfneer_historico) vai sempre, na pasta e no zip, refeito quando o banco tem coleta mais nova (uma vez por dia no máximo:
+cada versão dele soma uns 14 MB ao repositório). Ficam de fora o preço baixado e o scan de exemplo dos testes.
 O gerar_site.py --publicar também chama copiar(). A página do site não muda nem aponta para cá.
 """
 import re
+import sqlite3
 import shutil
 import subprocess
 import sys
@@ -25,7 +27,7 @@ def versao():
 def arquivos():
     """{caminho no repositório: conteúdo}"""
     r = {}
-    for f in [*(AQUI / "dgfneer").rglob("*"), *(AQUI / "testes").rglob("*"), *(AQUI / n for n in SOLTOS)]:
+    for f in [*(AQUI / "dgfneer").rglob("*"), *(AQUI / "dgfneer_historico").rglob("*"), *(AQUI / "testes").rglob("*"), *(AQUI / n for n in SOLTOS)]:
         p = f.relative_to(AQUI)
         if f.is_file() and f.name not in FORA and "__pycache__" not in p.parts and not f.name.startswith(".") and f.suffix not in (".novo", ".ok"):
             r[p] = f.read_bytes()
@@ -38,7 +40,25 @@ def arquivos():
     return r
 
 
+def historico_em_dia():
+    """Refaz o histórico do addon se o banco tem um dia ou mais de coleta nova. Se não der, segue com o que já existe."""
+    try:
+        sys.path.insert(0, str(RAIZ / "codigo"))
+        import nerfed_scraper as ns
+        with (AQUI / "dgfneer_historico/Dados.lua").open(encoding="utf-8") as f:
+            tem = int(re.search(r"DGFNEER_HIST = \{ t = (\d+)", f.read(2000))[1])
+        con = sqlite3.connect(f"file:{ns.DB}?mode=ro", uri=True)
+        ha = con.execute("SELECT max(ts) FROM historico").fetchone()[0]
+        con.close()
+        if ha - tem >= 86400:
+            import gerar_addon
+            gerar_addon.main()
+    except Exception as e:
+        print("Histórico não refeito, vai o que já existia:", e)
+
+
 def copiar():
+    historico_em_dia()
     sys.path.insert(0, str(AQUI))
     import empacotar  # noqa: F401  (ao importar, monta o zip)
     novo = arquivos()

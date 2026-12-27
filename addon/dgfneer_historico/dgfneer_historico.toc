@@ -1,0 +1,7 @@
+## Interface: 30300
+## Title: |cff2fb8b6dgfneer|r histórico
+## Notes: Preço normal, vendas e gráfico de cada item. Lordaeron, Alliance.
+## Version: 1
+
+Dados.lua
+Series.lua
