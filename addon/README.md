@@ -1,9 +1,9 @@
-# dgfneer 0.13.0
+# dgfneer 0.13.1
 
 Para instalar, baixe o `dgfneer.zip` desta pasta. O código está em `dgfneer/`.
 
 ```text
-dgfneer - Auction House para WoW 3.3.5a (Warmane, Lordaeron, Alliance)
+dgfneer - Auction House para WoW 3.3.5a (Warmane, Lordaeron, Alliance e Horde)
 
 INSTALAR (uma vez so)
 1. Feche o WoW.
@@ -27,8 +27,10 @@ Listas de compras, Historico e Oportunidades. Alt+clique num item da bag abre a 
 Em "Opcoes" da para trocar o idioma para ingles (English).
 
 O HISTORICO
-Na Alliance de Lordaeron ja vem pronto, na pasta "dgfneer_historico": preco normal, vendas por dia e o grafico de cada item.
-Em outro reino ou na Horde comeca vazio e cresce no teu PC a cada dia que tu escaneia. Nos primeiros dias a comparacao
-e com a mediana do que esta a venda. Com 3 dias aparece o teu preco normal e as oportunidades.
+Em Lordaeron, na Alliance e na Horde, ja vem tudo pronto na pasta "dgfneer_historico": o ultimo scan da AH, as oportunidades,
+o preco normal, as vendas por dia e o grafico de cada item. Nao precisa escanear para comecar.
+O alto da janela diz de quando sao os precos. Escaneie ou atualize quando quiser os de agora.
+Se aparecer "Falta a pasta dgfneer_historico", copie essa pasta tambem e ligue as duas na lista de AddOns.
+Em outro reino comeca vazio e cresce no teu PC a cada dia que tu escaneia. Com 3 dias aparece o preco normal e as oportunidades.
 Nada e enviado para ninguem.
 ```

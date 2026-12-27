@@ -84,9 +84,9 @@ function D.cabeca()
   local a = D.telas[D.aberta or "ah"]
   sobre:SetText((a and D.L(a.tit) .. "  ·  " or "") .. (D.reino or ""):gsub("%-", " · "))
   local u, t = D.scan.ultimo(), ""
-  t = u and (u.site and TR"Preços do site: há " or TR"Preços do teu scan: há ") .. D.quando(u.t):gsub(TR"^agora$", TR"instantes") or TR"Ainda sem preços: clique em Atualizar preços"
+  t = u and (u.pronto and TR"Preços que vieram no addon: há " or u.site and TR"Preços do site: há " or TR"Preços do teu scan: há ") .. D.quando(u.t):gsub(TR"^agora$", TR"instantes") or D.semDados and T.hex.ruim .. TR"Falta a pasta dgfneer_historico em Interface/AddOns, ou ela está desligada na lista de AddOns|r" or TR"Ainda sem preços: clique em Atualizar preços"
   bw:Liga(not u or time() - u.t > 6 * 3600)
-  t = t .. (D.base.t > 0 and TR"    ·    Preço normal até " .. date("%d/%m %H:%M", D.base.t) or TR"    ·    Sem preços de base: o normal vai sair dos teus scans")
+  if u or not D.semDados then t = t .. (D.base.t > 0 and TR"    ·    Preço normal até " .. date("%d/%m %H:%M", D.base.t) or TR"    ·    Sem preços de base: o normal vai sair dos teus scans") end
   if D.scan.est ~= "parado" then t = T.hex.bom .. D.scan.txt .. "|r" end
   if not D.naAH then t = t .. TR"    ·    |cffff7a66Abra a Auction House para comprar e vender|r" end
   if T.blizz then t = t:gsub("|cffff7a66", T.hex.ruim) end

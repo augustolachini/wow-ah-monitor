@@ -1,6 +1,7 @@
 """Monta outputs/dgfneer.zip: um addon só, igual para todo mundo, com o histórico de preços da nossa coleta (pasta dgfneer_historico).
 
-Os preços de agora ficam de fora: cada pessoa baixa ou escaneia no PC dela.
+Leva também o último scan feito no jogo em cada facção (pronto.py): quem instala já abre com preços e oportunidades.
+O preço baixado do nerfed fica de fora: cada pessoa baixa no PC dela.
 """
 import pathlib
 import zipfile
@@ -10,7 +11,7 @@ H = A.with_name("dgfneer_historico")
 S = A.parents[1] / "outputs" / "dgfneer.zip"
 # mesmo que a pasta do projeto tenha preços baixados, o zip sai sem eles
 VAZIO = {"Auc-ScanData.lua": "AucScanData = nil\n", "Site.lua": "local _, D = ...\nD.site = nil\n"}
-LEIA = """dgfneer - Auction House para WoW 3.3.5a (Warmane, Lordaeron, Alliance)
+LEIA = """dgfneer - Auction House para WoW 3.3.5a (Warmane, Lordaeron, Alliance e Horde)
 
 INSTALAR (uma vez so)
 1. Feche o WoW.
@@ -34,9 +35,11 @@ Listas de compras, Historico e Oportunidades. Alt+clique num item da bag abre a 
 Em "Opcoes" da para trocar o idioma para ingles (English).
 
 O HISTORICO
-Na Alliance de Lordaeron ja vem pronto, na pasta "dgfneer_historico": preco normal, vendas por dia e o grafico de cada item.
-Em outro reino ou na Horde comeca vazio e cresce no teu PC a cada dia que tu escaneia. Nos primeiros dias a comparacao
-e com a mediana do que esta a venda. Com 3 dias aparece o teu preco normal e as oportunidades.
+Em Lordaeron, na Alliance e na Horde, ja vem tudo pronto na pasta "dgfneer_historico": o ultimo scan da AH, as oportunidades,
+o preco normal, as vendas por dia e o grafico de cada item. Nao precisa escanear para comecar.
+O alto da janela diz de quando sao os precos. Escaneie ou atualize quando quiser os de agora.
+Se aparecer "Falta a pasta dgfneer_historico", copie essa pasta tambem e ligue as duas na lista de AddOns.
+Em outro reino comeca vazio e cresce no teu PC a cada dia que tu escaneia. Com 3 dias aparece o preco normal e as oportunidades.
 Nada e enviado para ninguem.
 """
 with zipfile.ZipFile(S, "w", zipfile.ZIP_DEFLATED) as z:

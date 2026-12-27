@@ -2,14 +2,18 @@
 
 Uso: python addon/repositorio.py [--enviar]
 O histórico (dgfneer_historico) vai sempre, na pasta e no zip, refeito quando o banco tem coleta mais nova (uma vez por dia no máximo:
-cada versão dele soma uns 14 MB ao repositório). Ficam de fora o preço baixado e o scan de exemplo dos testes.
+cada versão dele soma uns 14 MB ao repositório). Vai também o último scan que o usuário fez no jogo em cada facção (pronto.py), para o addon já abrir com preços e oportunidades.
+Antes de copiar, testes/instalacao.py abre todas as abas a partir do zip; se uma falhar, nada sai. Ficam de fora o preço baixado e o scan de exemplo dos testes.
 O gerar_site.py --publicar também chama copiar(). A página do site não muda nem aponta para cá.
 """
+import os
 import re
 import sqlite3
 import shutil
 import subprocess
 import sys
+import tempfile
+import zipfile
 from pathlib import Path
 
 AQUI = Path(__file__).resolve().parent
@@ -17,7 +21,7 @@ RAIZ = AQUI.parent
 SITE = RAIZ / "site"
 DEST = SITE / "addon"
 FORA = {"site_exemplo.lua", "Site.lua", "Auc-ScanData.lua"}  # os dois últimos entram vazios
-SOLTOS = ("atualizador.py", "empacotar.py", "repositorio.py", "Jogar com dgfneer.command")
+SOLTOS = ("atualizador.py", "empacotar.py", "pronto.py", "repositorio.py", "Jogar com dgfneer.command")
 
 
 def versao():
@@ -41,26 +45,52 @@ def arquivos():
 
 
 def historico_em_dia():
-    """Refaz o histórico do addon se o banco tem um dia ou mais de coleta nova. Se não der, segue com o que já existe."""
+    """Refaz o histórico de cada facção se o banco dela tem um dia ou mais de coleta nova, e põe o último scan do jogo. Se não der, segue com o que já existe."""
     try:
         sys.path.insert(0, str(RAIZ / "codigo"))
-        import nerfed_scraper as ns
-        with (AQUI / "dgfneer_historico/Dados.lua").open(encoding="utf-8") as f:
-            tem = int(re.search(r"DGFNEER_HIST = \{ t = (\d+)", f.read(2000))[1])
-        con = sqlite3.connect(f"file:{ns.DB}?mode=ro", uri=True)
-        ha = con.execute("SELECT max(ts) FROM historico").fetchone()[0]
-        con.close()
-        if ha - tem >= 86400:
-            import gerar_addon
-            gerar_addon.main()
+        import gerar_addon
+        for fac, (db, arq, _) in gerar_addon.FAC.items():
+            f = AQUI / f"dgfneer_historico/Dados{arq}.lua"
+            tem = int(re.search(r"\bt = (\d+)", f.read_text(encoding="utf-8")[:2000])[1]) if f.exists() else 0
+            if not db.exists():
+                continue
+            con = sqlite3.connect(f"file:{db}?mode=ro", uri=True)
+            ha = con.execute("SELECT max(ts) FROM historico").fetchone()[0]
+            con.close()
+            if ha - tem >= 86400:
+                gerar_addon.main(fac)
     except Exception as e:
         print("Histórico não refeito, vai o que já existia:", e)
+    try:
+        import pronto
+        pronto.main()
+    except Exception as e:
+        print("Scan pronto não refeito, vai o que já existia:", e)
+
+
+def testar_instalacao():
+    """Extrai o zip e abre todas as abas como quem acabou de instalar, nas duas facções, no dia e 30 dias depois. Se alguma vier vazia, nada é copiado nem enviado."""
+    with tempfile.TemporaryDirectory() as t:
+        with zipfile.ZipFile(RAIZ / "outputs/dgfneer.zip") as z:
+            z.extractall(t)
+        env = {**os.environ, "DGF_PASTA": f"{t}/dgfneer", "DGF_HIST": f"{t}/dgfneer_historico", "DGF_ROTEIRO": "instalacao.py", "DGF_PRONTO": "1", "DGF_BLIZZ": "1"}
+        env.pop("DGF_SEM_HIST", None); env.pop("DGF_HORDE", None)
+        ps = [(f, subprocess.Popen([sys.executable, str(AQUI / "testes/testar.py"), f"{t}/telas_{f}"], env={**env, **e}, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True))
+              for f, e in (("Alliance", {}), ("Horde", {"DGF_HORDE": "1"}), ("Alliance-30-dias", {"DGF_DIAS": "30"}), ("Horde-30-dias", {"DGF_HORDE": "1", "DGF_DIAS": "30"}))]
+        for f, p in ps:
+            sai = p.communicate()[0]
+            if p.returncode or f"RESULTADO {f}: TUDO OK" not in sai:
+                for _, o in ps:
+                    o.kill()
+                raise RuntimeError(f"PRIMEIRA INSTALAÇÃO COM PROBLEMA ({f}). Nada foi copiado nem enviado.\n{sai[-3000:]}")
+            print(f"Primeira instalação na {f}: todas as abas abrem com dados.")
 
 
 def copiar():
-    historico_em_dia()
     sys.path.insert(0, str(AQUI))
+    historico_em_dia()
     import empacotar  # noqa: F401  (ao importar, monta o zip)
+    testar_instalacao()
     novo = arquivos()
     if DEST.exists():
         for f in DEST.rglob("*"):

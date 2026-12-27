@@ -1,7 +1,8 @@
 -- dgfneer: base do addon (dinheiro, banco, eventos). Código próprio, escrito do zero.
 local _, D = ...
-D.versao = "0.13.0"
+D.versao = "0.13.1"
 D.base = DGFNEER_HIST or { t = 0, itens = {} }
+D.semDados = not DGFNEER_HIST -- a pasta dgfneer_historico não veio junto ou está desligada
 local floor, fmt = math.floor, string.format
 
 function D.msg(t) DEFAULT_CHAT_FRAME:AddMessage("|cff2fb8b6dgfneer|r: " .. t) end
@@ -95,11 +96,17 @@ D.em("PLAYER_LOGIN", function()
   r.postei, r.comprei, r.vistos = r.postei or {}, r.comprei or {}, r.vistos or {}
   for id, x in pairs(r.comprei) do if time() - x.t > 86400 then r.comprei[id] = nil end end
   D.reino, D.r, D.eu = k, r, UnitName("player")
-  -- os preços que vêm no addon são de um reino só
-  if D.base.reino and D.base.reino ~= k then D.base = { t = 0, itens = {} } end
-  if D.site and D.site.reino ~= k then D.site = nil end
-  -- a série longa do gráfico também; arquivo antigo não diz o reino, e era sempre o da Alliance
+  -- cada facção tem os seus dados no dgfneer_historico: fica só com os do personagem e solta o resto da memória
+  local horde = DGFNEER_HIST_HORDE
+  if horde and horde.reino == k then D.base = horde elseif D.base.reino and D.base.reino ~= k then D.base = { t = 0, itens = {} } end
+  if DGFNEER_SERIE_HORDE and DGFNEER_SERIE_HORDE.reino == k then DGFNEER_SERIE = DGFNEER_SERIE_HORDE end
+  -- arquivo antigo não diz o reino, e era sempre o da Alliance
   if DGFNEER_SERIE and (DGFNEER_SERIE.reino or "Lordaeron-Alliance") ~= k then DGFNEER_SERIE = nil end
+  if D.site and D.site.reino ~= k then D.site = nil end
+  -- quem acabou de instalar já abre com o último scan que veio no addon; vale até ter um mais novo
+  local p = DGFNEER_PRONTO and DGFNEER_PRONTO[k]
+  if p and (not D.site or p.t > D.site.t) then D.site = p end
+  DGFNEER_HIST, DGFNEER_HIST_HORDE, DGFNEER_SERIE_HORDE, DGFNEER_PRONTO = nil, nil, nil, nil
   D.avisa("pronto")
 end)
 D.em("AUCTION_HOUSE_SHOW", function() D.naAH = true; D.avisa("ah", true) end)

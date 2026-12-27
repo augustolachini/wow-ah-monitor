@@ -1,7 +1,11 @@
 ## Interface: 30300
 ## Title: |cff2fb8b6dgfneer|r histórico
-## Notes: Preço normal, vendas e gráfico de cada item. Lordaeron, Alliance.
+## Notes: Preço normal, vendas e gráfico de cada item. Lordaeron, Alliance e Horde.
 ## Version: 1
 
 Dados.lua
 Series.lua
+Dados_Horde.lua
+Series_Horde.lua
+Scan_Alliance.lua
+Scan_Horde.lua

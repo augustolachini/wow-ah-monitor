@@ -46,7 +46,10 @@ lua(f"assert(loadfile({q(aqui/'jogo.lua')}))()")
 lua(f"assert(loadfile({q(aqui/'ficha.lua')}))()")  # talentos, conquistas, facções...
 import os
 ad = pathlib.Path(os.environ.get("DGF_PASTA", RAIZ / "addon/dgfneer"))
-if not os.environ.get("DGF_SEM_HIST"): lua(f"assert(loadfile({q(RAIZ/'addon/dgfneer_historico/Dados.lua')}))()"); lua(f"assert(loadfile({q(RAIZ/'addon/dgfneer_historico/Series.lua')}))()")
+HI = pathlib.Path(os.environ.get("DGF_HIST", RAIZ / "addon/dgfneer_historico"))
+if not os.environ.get("DGF_SEM_HIST"):
+    for x in (HI / "dgfneer_historico.toc").read_text().split():  # o scan pronto só entra quando o teste pede: os outros começam sem preços
+        if x.endswith(".lua") and (os.environ.get("DGF_PRONTO") or not x.startswith("Scan_")): lua(f"assert(loadfile({q(HI/x)}))()", x)
 lua("NS={}")
 arqs = [x.strip() for x in (ad / "dgfneer.toc").read_text().splitlines() if x.strip().endswith(".lua")]
 for f in arqs: lua(f"assert(loadfile({q(ad/f)}))('dgfneer',NS)", f)
