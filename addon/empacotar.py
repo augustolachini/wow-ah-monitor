@@ -44,5 +44,7 @@ with zipfile.ZipFile(S, "w", zipfile.ZIP_DEFLATED) as z:
         i = zipfile.ZipInfo.from_file(f, str(pathlib.Path("dgfneer") / f.relative_to(A)))
         i.compress_type = zipfile.ZIP_DEFLATED
         z.writestr(i, VAZIO.get(f.name) or f.read_bytes())
-    z.writestr("LEIA-ME.txt", LEIA.replace("\n", "\r\n"))
+    i = zipfile.ZipInfo("LEIA-ME.txt")  # data fixa: sem mudança, o zip sai idêntico
+    i.compress_type, i.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+    z.writestr(i, LEIA.replace("\n", "\r\n"))
 print(S, S.stat().st_size // 1024, "KB")
