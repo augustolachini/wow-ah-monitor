@@ -58,7 +58,7 @@ local function avalia(o, id)
 end
 -- preço novo de um item só: refaz a conta dele sem passar pelos outros milhares
 function D.refaz(id)
-  cacheC = nil
+  cacheC, cacheD = nil, nil
   if not cache then return end
   for _, k in ipairs({ "vende", "armas", "caro" }) do local l = cache[k]; for i = #l, 1, -1 do if l[i].id == id then table.remove(l, i) end end end
   avalia(cache, id)
@@ -79,9 +79,47 @@ end
 -- quanto rende desencantar, com o preço cauteloso de cada material (o menor entre agora e o normal)
 local function cauteloso(id) local ls, b = alheias(id), R.info(id).base; local p = ls[1] and ls[1].p; return p and b and min(p, b) or p or b end
 local function renda(id)
-  local v, m, q = D.desencantar(D.item(id), id, cauteloso)
+  local v, m, q, sai = D.desencantar(D.item(id), id, cauteloso)
   if not v then return nil end
-  local x, d = ficha(m); return v * LIQ, d and d * .25 / q or nil
+  local x, d = ficha(m); return v * LIQ, d and d * .25 / q or nil, x.base ~= nil and not x.prov, sai -- o 3o diz se o preço do material é de confiança
+end
+D.cauteloso = cauteloso
+-- valor de desencantar um item, se a skill deixa: valor, quantos por dia, preço firme, o que sai
+function D.renda(id, enc) local q, il = D.equip(id); if q and D.podeDesencantar(q, il, enc) then return renda(id) end end
+-- itens da AH que valem mais desencantados do que custam
+local cacheD, cacheDe
+function D.dezAH(enc)
+  if cacheD and cacheDe == enc then return cacheD end
+  local o, u = {}, D.scan.ultimo(); cacheD, cacheDe = o, enc
+  if u then for id in pairs(u.itens) do
+    local q, il = D.equip(id)
+    if q and D.podeDesencantar(q, il, enc) then
+      local ls = alheias(id); local v, dia, conf, sai
+      if ls[1] then v, dia, conf, sai = renda(id) end
+      if v and ls[1].p < v * .9 then
+        local fx = faixas(ls, v, 20, v); local z = fx[#fx]
+        if z then o[#o + 1] = { id = id, nome = D.nome(id), fx = fx, ls = ls, tipo = "dez", dia = dia, conf = conf, sai = sai, rec = v, ordem = z.lucro } end
+      end
+    end
+  end end
+  return o
+end
+-- itens da bag que rendem mais desencantados do que vendidos inteiros (na AH ou no vendedor)
+function D.dezBag(enc)
+  local m, o = {}, {}
+  for b = 0, 4 do for s = 1, GetContainerNumSlots(b) or 0 do
+    local link = GetContainerItemLink(b, s); local id = D.id(link)
+    local v, dia, conf, sai; if id then v, dia, conf, sai = D.renda(id, enc) end
+    if v then
+      local solto = D.vendavel(b, s); local k = id .. (solto and "" or "p")
+      if m[k] then m[k].un = m[k].un + 1 else
+        local na = solto and (cauteloso(id) or 0) * LIQ or 0; local npc = select(11, GetItemInfo(link)) or 0
+        m[k] = { id = id, nome = link:match("%[(.-)%]") or D.nome(id), bag = true, preso = not solto, un = 1, dia = dia, conf = conf, sai = sai, rec = v, outro = max(na, npc), na = na > npc }
+        if v > m[k].outro then o[#o + 1] = m[k] end
+      end
+    end
+  end end
+  return o
 end
 function D.criar() -- o que dá para fazer com as profissões deste personagem
   if cacheC then return cacheC end
@@ -95,30 +133,19 @@ function D.criar() -- o que dá para fazer com as profissões deste personagem
     for _, n in ipairs({ 1, 5, 10, 20, 50 }) do if n == 1 or n <= teto then d.fx[#d.fx + 1] = { un = n * un, vezes = n, custo = vez * n, rec = rec * n, venda = rec / un / LIQ, lucro = (rec - vez) * n } end end
     d.ordem = (rec - vez) * (dia or .1); o[#o + 1] = d
   end
-  local function valor(id) local q, il = D.equip(id); if q and D.podeDesencantar(q, il, enc) then return renda(id) end end
+  local function valor(id) return D.renda(id, enc) end
   for _, d in ipairs(D.oficina(m, true, enc and valor)) do
     if d.lucro >= .05 * d.custo then
       poe({ id = d.id, nome = d.r.sp == 31252 and TR"Prospectar " .. D.nome(d.r.reag[1][1]) or D.nomeDe(d.r), r = d.r, via = d.via, conf = d.conf, tipo = d.desenc and "criadez" or d.r.prof == "Mining" and "fundir" or d.r.sp == 31252 and "prosp" or d.r.prof == "Combinar" and "junta" or "cria" },
         d.custo, #d.r.outs == 1 and not d.desenc and d.r.outs[1][2] or 1, d.rec, d.dia)
     end
   end
-  local u = enc and D.scan.ultimo()
-  if u then for id in pairs(u.itens) do
-    local q, il = D.equip(id)
-    if q and D.podeDesencantar(q, il, enc) then
-      local ls = alheias(id); local v, dia = nil, nil
-      if ls[1] then v, dia = renda(id) end
-      if v and ls[1].p < v * .9 then
-        local fx = faixas(ls, v, 20, v); local z = fx[#fx]
-        if z and z.lucro >= OURO / 2 then o[#o + 1] = { id = id, nome = D.nome(id), fx = fx, ls = ls, tipo = "dez", dia = dia, ordem = z.lucro } end
-      end
-    end
-  end end
+  if enc then for _, d in ipairs(D.dezAH(enc)) do if d.ordem >= OURO / 2 then o[#o + 1] = d end end end
   table.sort(o, function(a, b) if a.ordem ~= b.ordem then return a.ordem > b.ordem end; return a.nome < b.nome end)
   return o
 end
-D.quer("precos", function() cache, cacheC = nil, nil end)
-function D.semCache() cache, cacheC = nil, nil end -- mudou o ajuste da regra ou o que já foi comprado
+D.quer("precos", function() cache, cacheC, cacheD = nil, nil, nil end)
+function D.semCache() cache, cacheC, cacheD = nil, nil, nil end -- mudou o ajuste da regra ou o que já foi comprado
 D.quer("receitas", function() cacheC = nil end)
 D.em("SKILL_LINES_CHANGED", function() cacheC = nil end)
 
@@ -186,12 +213,12 @@ local function detalhe()
       linha(k, D.num(q) .. "x " .. D.nome(x[1]) .. (type(v.via) == "table" and TR" (tu faz)" or "") .. (tem > 0 and H.bom .. TR"  tem " .. tem .. "|r" or ""), D.din(v.c * q), x[1])
     end
     obs = (d.dia and TR"Dá para vender " .. porDia(d.dia) .. "." or TR"Ainda não sei quanto vende por dia.")
-      .. (d.r.sei == nil and d.r.prof ~= "Combinar" and " " .. TR"Abra a janela da profissão uma vez para eu saber se tu tem a receita." or "") .. (not d.conf and d.tipo ~= "criadez" and " " .. H.ruim .. TR"Confira o preço antes.|r" or "")
+      .. (d.r.sei == nil and d.r.prof ~= "Combinar" and " " .. TR"Abra a janela da profissão uma vez para eu saber se tu tem a receita." or "") .. (not d.conf and " " .. H.ruim .. TR"Confira o preço antes.|r" or "")
   else
     det.s:SetText(d.tipo == "dez" and TR"Desencantar" or "normal " .. D.din(d.x.base) .. " · " .. ritmo(d.v))
     if d.tipo == "dez" then
       papel(TR"Compre " .. f.un .. TR" un., desencante e venda o que sair.\nCada uma rende em média " .. D.din(f.venda) .. TR", já sem os 5%.")
-      obs = TR"É uma média: às vezes sai mais, às vezes sai menos."
+      obs = TR"É uma média: às vezes sai mais, às vezes sai menos." .. (d.conf and "" or " " .. H.ruim .. TR"Confira o preço antes.|r")
     else
       local p, t = D.menorAgora(d.id)
       papel(TR"Menor preço (" .. (D.quando(t) == TR"agora" and TR"agora" or TR"há " .. D.quando(t)) .. "): " .. D.din(p or 0) .. "\n" .. TR"Compre " .. D.num(f.un) .. (f.un > 1 and TR" un. e anuncie cada por " or TR" un. e anuncie por ") .. D.din(f.venda) .. TR".\nRecebe " .. D.din(f.rec) .. TR", já sem os 5%.")

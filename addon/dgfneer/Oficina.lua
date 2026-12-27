@@ -110,9 +110,9 @@ local function calcula(profs, so, desenc)
       end
       rec = rec * LIQ
       if desenc and #r.outs == 1 then
-        local v, vd = desenc(r.outs[1][1])
+        local v, vd, firme, sai = desenc(r.outs[1][1])
         if v and v * r.outs[1][2] - custo >= 100 then
-          local d = { r = r, id = r.outs[1][1], custo = custo, rec = v * r.outs[1][2], lucro = v * r.outs[1][2] - custo, dia = vd and vd / r.outs[1][2], conf = true, desenc = true, via = {} }
+          local d = { r = r, id = r.outs[1][1], custo = custo, rec = v * r.outs[1][2], lucro = v * r.outs[1][2] - custo, dia = vd and vd / r.outs[1][2], conf = firme, desenc = true, sai = sai, via = {} }
           for k, x in ipairs(r.reag) do d.via[k] = obter(x[1]) end
           d.ordem = d.lucro * (d.dia or .1); o[#o + 1] = d; if d.rec > rec then rec = 0 end
         end
@@ -137,26 +137,56 @@ function D.nomeDe(r)
   return n
 end
 local function ritmo(v) return not v and TR"vendas: sem dado" or v >= 1 and TR"dá para vender " .. math.floor(v + .5) .. TR" por dia" or TR"vende 1 a cada " .. math.ceil(1 / v) .. TR" dias" end
-local function quantos() return math.max(1, math.min(999, math.floor(tonumber(det.n.e:GetText()) or 1))) end
+-- limite: os que estão na bag
+local function quantos() return math.max(1, math.min(sel and sel.un or 999, math.floor(tonumber(det.n.e:GetText()) or 1))) end
+local function nomeD(d) return d.r and D.nomeDe(d.r) or d.nome end
+local function jeito(d) return d.bag and TR"Desencantar da tua bag" or d.desenc and TR"Criar e desencantar" or nil end
+local function mesmo(a, b) return a.r == b.r and a.id == b.id and a.desenc == b.desenc and a.bag == b.bag and a.preso == b.preso end
+local function media(v) return (("%.1f"):format(v):gsub("%.0$", ""):gsub("%.", ",")) end
+-- o material que mais pesa no que sai: { material, média }
+local function vira(d)
+  local m, mv
+  for _, x in ipairs(d.sai) do local v = (D.cauteloso(x[1]) or 0) * x[2]; if not m or v > mv then m, mv = x, v end end
+  return m
+end
+-- o que já é teu e rende mais desencantado, no mesmo formato das receitas
+local function daBag(enc)
+  local o = D.dezBag(enc)
+  for _, d in ipairs(o) do d.desenc, d.custo, d.lucro = true, 0, d.rec end
+  return o
+end
 
 local function detalhe()
   local d = sel
   if not d then det:Hide(); det.vz:Show(); return end
   det:Show(); det.vz:Hide()
   local r, n = d.r, quantos()
-  det.ic:SetTexture(D.icone(d.id)); det.t:SetText(D.nomeDe(r) .. (#r.outs == 1 and r.outs[1][2] > 1 and " x" .. r.outs[1][2] or ""))
-  det.s:SetText(r.prof == "Combinar" and TR"Sem profissão: é só clicar no item" or r.prof .. " " .. r.sk .. "  ·  " .. (r.sei and H.bom .. TR"tu sabe|r" or r.tr and TR"ensina no treinador" or TR"receita fora do treinador"))
-  for k = 1, 8 do
-    local x, l = r.reag[k], det.m[k]
+  det.ic:SetTexture(D.icone(d.id)); det.t:SetText(nomeD(d) .. (r and #r.outs == 1 and r.outs[1][2] > 1 and " x" .. r.outs[1][2] or ""))
+  det.s:SetText(not r and jeito(d) .. "  ·  " .. TR"tu tem " .. d.un or d.desenc and jeito(d) .. "  ·  " .. r.prof .. " " .. r.sk or r.prof == "Combinar" and TR"Sem profissão: é só clicar no item" or r.prof .. " " .. r.sk .. "  ·  " .. (r.sei and H.bom .. TR"tu sabe|r" or r.tr and TR"ensina no treinador" or TR"receita fora do treinador"))
+  local passo = (r and #r.reag or 1) + (d.desenc and #d.sai or 0) > 8 and 28 or 31 -- 9 linhas só cabem mais juntas
+  for k = 1, 9 do
+    local x, l = r and r.reag[k], det.m[k]
+    l:SetHeight(passo - 1); l:SetPoint("TOPLEFT", det, "TOPLEFT", 10, -54 - (k - 1) * passo)
+    local s = d.desenc and d.sai[k - (r and #r.reag or 1)]
     if x then
       local v, tem = d.via[k], GetItemCount(x[1], true) or 0; local quer = x[2] * n
       l.id = x[1]; l.ic:SetTexture(D.icone(x[1])); l.t:SetText(quer .. "x " .. D.nome(x[1])); l.p:SetText(D.din(v.c * quer))
       l.s:SetText((v.via == AH and TR"comprar na AH" or v.via == NPC and TR"comprar no vendedor" or v.via.prof == "Combinar" and TR"juntar ou dividir" or TR"tu mesmo faz")
         .. "  ·  " .. (tem >= quer and H.bom or "") .. TR"tenho " .. tem .. (tem >= quer and "|r" or ""))
       l:Show()
+    elseif k == 1 and not r then
+      l.id = d.id; l.ic:SetTexture(D.icone(d.id)); l.t:SetText(n .. "x " .. d.nome); l.p:SetText(TR"já é teu")
+      l.s:SetText((d.na and TR"vender inteiro na AH renderia " or TR"o vendedor pagaria ") .. D.din(d.outro * n)); l:Show()
+    elseif s then
+      local q = s[2] * (r and r.outs[1][2] or 1) * n; local p = D.cauteloso(s[1])
+      l.id = s[1]; l.ic:SetTexture(D.icone(s[1])); l.t:SetText(media(q) .. "x " .. D.nome(s[1])); l.p:SetText(p and H.bom .. D.din(p * q) .. "|r" or "?"); l.s:SetText(TR"sai ao desencantar, em média"); l:Show()
     else l:Hide() end
   end
-  local v = { D.din(d.custo * n), D.din(d.rec * n), H.bom .. D.din(d.lucro * n) .. "  (" .. math.floor(d.lucro / d.custo * 100 + .5) .. "%)|r" }
+  det.q:SetText(r and TR"Quantas vezes criar" or TR"Quantos desencantar")
+  det.bm:Texto(r and TR"Buscar materiais" or TR"Ver materiais")
+  det.bm.dica = r and TR"Busca na AH o preço de agora de cada material, para comprar." or TR"Busca na AH por quanto estão vendendo o que sai deste item."
+  local cu = d.custo * n; local lu = d.rec * n - cu
+  local v = { d.bag and TR"já é teu" or D.din(cu), D.din(d.rec * n), H.bom .. D.din(lu) .. (cu > 0 and "  (" .. math.floor(lu / cu * 100 + .5) .. "%)" or "") .. "|r" }
   for i, x in ipairs(det.v) do x:SetText(v[i]) end
   det.r:SetText(ritmo(d.dia) .. (not d.conf and "  ·  " .. H.ruim .. TR"confira o preço antes|r" or ""))
 end
@@ -176,12 +206,16 @@ local function pinta()
   end
   bsei:Liga(filtra)
   local d = {}
-  if #ps > 0 then for _, z in ipairs(calcula(m, filtra)) do if not qual or z.r.prof == qual then d[#d + 1] = z end end end
+  if #ps > 0 then 
+    local enc = m.Enchanting
+    if enc and (not qual or qual == "Enchanting") then for _, z in ipairs(daBag(enc)) do d[#d + 1] = z end end
+    for _, z in ipairs(calcula(m, filtra, enc and function(id) return D.renda(id, enc) end)) do if not qual or z.r.prof == qual or z.desenc and qual == "Enchanting" then d[#d + 1] = z end end
+  end
   lista.vazio:SetText(#ps == 0 and TR"Este personagem não tem profissão que cria itens." or not D.scan.ultimo() and TR"Escaneie a AH ou atualize pelo site para ver o que dá lucro." or TR"Nada dá lucro aqui com os preços de agora.")
   local falta; for _, p in ipairs(ps) do if (not qual or p == qual) and not s[p] then falta = falta or p end end
-  dica:SetText(falta and TR"Abra a janela de " .. falta .. TR" uma vez para o dgfneer saber quais receitas tu tem." or TR"Do que mais rende por dia para o que menos rende, já sem os 5% da AH.")
+  dica:SetText(falta and TR"Abra a janela de " .. falta .. TR" uma vez para o dgfneer saber quais receitas tu tem." or m.Enchanting and qual ~= "Tailoring" and TR"Criar e vender, criar e desencantar ou desencantar o que tu tem na bag. Já sem os 5% da AH." or TR"Do que mais rende por dia para o que menos rende, já sem os 5% da AH.")
   local velho = sel; sel = nil
-  for _, z in ipairs(d) do if velho and z.r == velho.r then sel = z end end
+  for _, z in ipairs(d) do if velho and mesmo(z, velho) then sel = z end end
   sel = sel or d[1]
   lista:Dados(d, true); detalhe()
 end
@@ -197,16 +231,21 @@ D.tela("oficina", TR"Oficina", TR"Oficina", function(tela)
     r.ic = T.icone(r, 30); r.ic:SetPoint("LEFT", r, "LEFT", 6, 0)
     r.n = T.texto(r, 13, K.txt, "LEFT", LL - 176); r.n:SetHeight(14); r.n:SetPoint("TOPLEFT", r, "TOPLEFT", 44, -7)
     r.s = T.texto(r, 11, K.mudo2, "LEFT", LL - 176); r.s:SetHeight(13); r.s:SetPoint("TOPLEFT", r, "TOPLEFT", 44, -24)
+    r.ic2 = T.icone(r, 30); r.ic2:SetPoint("LEFT", r, "LEFT", 54, 0) -- desencantar: o item > o que sai dele
+    r.v = T.texto(r, 14, K.ouro, "CENTER"); r.v:SetPoint("CENTER", r, "LEFT", 45, 0); r.v:SetText(">")
     r.l = T.texto(r, 13, K.txt, "RIGHT"); r.l:SetPoint("TOPRIGHT", r, "TOPRIGHT", -8, -7)
     r.c = T.texto(r, 11, K.mudo2, "RIGHT"); r.c:SetPoint("TOPRIGHT", r, "TOPRIGHT", -8, -24)
   end, function(r, d)
-    r.ic:SetTexture(D.icone(d.id)); r.n:SetText(D.nomeDe(d.r)); r.l:SetText(H.bom .. TR"Lucro " .. D.din(d.lucro) .. "|r"); r.c:SetText(TR"custa " .. D.din(d.custo))
-    r.s:SetText((d.r.sei == false and H.ruim .. TR"falta aprender|r  ·  " or "") .. ritmo(d.dia))
-    if sel and sel.r == d.r then r:Fundo(K.acentof) end
+    r.ic:SetTexture(D.icone(d.id)); r.n:SetText(nomeD(d)); r.l:SetText(H.bom .. TR"Lucro " .. D.din(d.lucro) .. "|r"); r.c:SetText(d.bag and TR"já é teu" or TR"custa " .. D.din(d.custo))
+    local z = d.desenc and vira(d); local dx = z and 48 or 0
+    if z then r.ic2:SetTexture(D.icone(z[1])); r.ic2:Show(); r.v:Show() else r.ic2:Hide(); r.v:Hide() end
+    r.n:SetPoint("TOPLEFT", r, "TOPLEFT", 44 + dx, -7); r.n:SetWidth(LL - 176 - dx); r.s:SetPoint("TOPLEFT", r, "TOPLEFT", 44 + dx, -24); r.s:SetWidth(LL - (z and 138 or 176) - dx)
+    if z then r.s:SetText((d.bag and TR"da tua bag, vira " or TR"cria e vira ") .. media(z[2] * (d.r and d.r.outs[1][2] or 1)) .. "x " .. D.nome(z[1])) else r.s:SetText((d.r and d.r.sei == false and H.ruim .. TR"falta aprender|r  ·  " or "") .. ritmo(d.dia)) end
+    if sel and mesmo(sel, d) then r:Fundo(K.acentof) end
   end, function(d) sel = d; det.n:Texto("1"); lista:Mostra(); detalhe() end)
   lista:SetPoint("TOPLEFT", c, "TOPLEFT", 8, -27)
   local R1 = LL - 30
-  lista:Titulos("oficina", { { TR"Criar", function(d) return D.nomeDe(d.r) end, 1, 44, "LEFT" }, { TR"Vendas por dia", function(d) return d.dia end, -1, 196, "RIGHT" }, { TR"Custo", function(d) return d.custo end, 1, R1 - 46, "RIGHT" }, { TR"Lucro", function(d) return d.lucro end, -1, R1, "RIGHT" }, { TR"Por dia", function(d) return d.dia and d.lucro * d.dia end, -1, R1 - 92, "RIGHT", TR"Lucro de cada vez que cria, vezes o que dá para vender por dia." } })
+  lista:Titulos("oficina", { { TR"Item", function(d) return nomeD(d) end, 1, 6, "LEFT" }, { TR"Vendas por dia", function(d) return d.dia end, -1, 196, "RIGHT" }, { TR"Custo", function(d) return d.custo end, 1, R1 - 46, "RIGHT" }, { TR"Lucro", function(d) return d.lucro end, -1, R1, "RIGHT" }, { TR"Por dia", function(d) return d.dia and d.lucro * d.dia end, -1, R1 - 92, "RIGHT", TR"Lucro de cada vez que cria, vezes o que dá para vender por dia." } })
 
   det = T.quadro(f, LD, A, K.sup, K.linha, 12); det:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -58)
   det.vz = T.quadro(f, LD, A, K.sup, K.linha, 12); det.vz:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, -58); det.vz:Hide()
@@ -216,7 +255,7 @@ D.tela("oficina", TR"Oficina", TR"Oficina", function(tela)
   D.zonaItem(det, 12, -10, w, 38, function() if sel then return sel.id end end)
   det.s = T.texto(det, 11, K.mudo, "LEFT", w - 46); det.s:SetHeight(13); det.s:SetPoint("TOPLEFT", det, "TOPLEFT", 58, -32)
   det.m = {}
-  for k = 1, 8 do
+  for k = 1, 9 do
     local l = CreateFrame("Button", nil, det); l:SetWidth(w + 8); l:SetHeight(30); l:SetPoint("TOPLEFT", det, "TOPLEFT", 10, -54 - (k - 1) * 31); det.m[k] = l
     l.ic = T.icone(l, 24); l.ic:SetPoint("LEFT", l, "LEFT", 4, 0)
     l.t = T.texto(l, 12, K.txt, "LEFT", w - 106); l.t:SetHeight(13); l.t:SetPoint("TOPLEFT", l, "TOPLEFT", 36, -3)
@@ -234,14 +273,17 @@ D.tela("oficina", TR"Oficina", TR"Oficina", function(tela)
     det.v[i] = T.texto(det, 12.5, K.txt, "RIGHT"); det.v[i]:SetPoint("BOTTOMRIGHT", det, "BOTTOMRIGHT", -14, y)
   end
   det.r = T.texto(det, 11, K.mudo2, "LEFT", w); det.r:SetPoint("BOTTOMLEFT", det, "BOTTOMLEFT", 14, 77)
-  local a = T.texto(det, 12, K.mudo); a:SetPoint("BOTTOMLEFT", det, "BOTTOMLEFT", 14, 51); a:SetText(TR"Quantas vezes criar")
+  local a = T.texto(det, 12, K.mudo); a:SetPoint("BOTTOMLEFT", det, "BOTTOMLEFT", 14, 51); det.q = a
   det.n = T.campo(det, 60, 24, ""); det.n:SetPoint("BOTTOMRIGHT", det, "BOTTOMRIGHT", -14, 45); det.n.e:SetNumeric(true); det.n.e:SetMaxLetters(3); det.n:Texto("1")
   det.n.e.muda = function(_, pessoa) if pessoa and sel then detalhe() end end
   local bm = T.botao(det, 102, 28, TR"Buscar materiais", function()
+    if not sel.r then
+      local o = {}; for _, x in ipairs(sel.sai) do local n = D.nome(x[1]); if n ~= "?" then o[#o + 1] = n end end
+      D.listaTemp(sel.nome, o); return
+    end
     local o = {}; for k, x in ipairs(sel.r.reag) do local n = D.nome(x[1]); if sel.via[k].via ~= NPC and n ~= "?" then o[#o + 1] = n end end
     D.listaTemp(D.nomeDe(sel.r), o)
-  end, "cheio"); bm:SetPoint("BOTTOMLEFT", det, "BOTTOMLEFT", 14, 11)
-  bm.dica = TR"Busca na AH o preço de agora de cada material, para comprar."
+  end, "cheio"); bm:SetPoint("BOTTOMLEFT", det, "BOTTOMLEFT", 14, 11); det.bm = bm
   local bv = T.botao(det, w - 196, 28, TR"Detalhes", function() D.verItem(sel.id, D.nome(sel.id)) end); bv:SetPoint("BOTTOMRIGHT", det, "BOTTOMRIGHT", -14, 11)
   local ba = T.botao(det, 82, 28, TR"Ver na AH", function() if sel then D.naLista(sel.id) end end); ba:SetPoint("RIGHT", bv, "LEFT", -6, 0)
   ba.dica = TR"Procura este item na Auction House e mostra por quanto cada um está vendendo."
@@ -251,7 +293,12 @@ D.V.tela("oficina", 600, function()
   local o = {}; for i = 1, math.min(#lista.dados, 30) do local d = lista.dados[i]
     o[#o + 1] = { id = d.id, nome = D.nome(d.id) }
     if i <= 5 and d.r then for _, x in ipairs(d.r.reag) do o[#o + 1] = { id = x[1], nome = D.nome(x[1]) } end end
+    if i <= 5 and d.sai then for _, x in ipairs(d.sai) do o[#o + 1] = { id = x[1], nome = D.nome(x[1]) } end end
   end
   return o
 end)
 D.quer("viu", function() local t = D.telas.oficina; if t.f and t.f:IsVisible() then pinta() end end)
+-- desencantou, comprou ou vendeu: a bag mudou, refaz a lista (uma vez, meio segundo depois)
+local qb, tb = CreateFrame("Frame"), 0; qb:Hide()
+qb:SetScript("OnUpdate", function(s, dt) tb = tb - dt; if tb <= 0 then s:Hide(); local t = D.telas.oficina; if t.f and t.f:IsVisible() then pinta() end end end)
+D.em("BAG_UPDATE", function() tb = .5; qb:Show() end)

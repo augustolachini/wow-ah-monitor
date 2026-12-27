@@ -22,7 +22,7 @@ function D.podeDesencantar(q, il, sk)
   local k = il <= 20 and 1 or il <= 60 and math.ceil((il - 20) / 5) * 25 or il <= 99 and 225 or il <= 129 and 275 or il <= 151 and 325 or q == 2 and 350 or q == 3 and 325 or 375
   return sk >= k
 end
--- devolve o valor médio, o material principal e quantos dele saem. id e preco são opcionais
+-- devolve o valor médio, o material principal, quantos dele saem e a lista { material, média } de tudo que sai. id e preco são opcionais
 function D.desencantar(link, id, preco)
   local _, _, quali, il, _, _, _, _, lugar = GetItemInfo(link)
   if id and not lugar then quali, il, lugar = D.equip(id) end
@@ -30,8 +30,9 @@ function D.desencantar(link, id, preco)
   local function acha(t) for _, x in ipairs(t) do if il <= x[1] then return x end end end
   local x = acha(quali == 2 and INC or quali == 3 and RARO or EPICO)
   if not x then return nil end
-  local soma = 0
+  local soma, tudo = 0, {}
   local function sai(id, vezes) -- sem o preço de um material importante, melhor não dizer nada
+    tudo[#tudo + 1] = { id, vezes }
     local p = (preco or D.preco)(id); if p then soma = soma + p * vezes elseif vezes > .1 then soma = nil end
     return soma
   end
@@ -45,6 +46,6 @@ function D.desencantar(link, id, preco)
     if not sai(x[2], x[3] and .995 or 1) then return nil end
     if x[3] then sai(x[3], .005) end
   elseif not sai(x[2], x[3]) then return nil end
-  if quali == 2 and ARMA[lugar] then return soma, x[5], (x[6] + x[7]) / 2 * .75 end
-  return soma, x[2], quali == 2 and (x[3] + x[4]) / 2 * .75 or quali == 4 and x[3] or 1
+  if quali == 2 and ARMA[lugar] then return soma, x[5], (x[6] + x[7]) / 2 * .75, tudo end
+  return soma, x[2], quali == 2 and (x[3] + x[4]) / 2 * .75 or quali == 4 and x[3] or 1, tudo
 end
