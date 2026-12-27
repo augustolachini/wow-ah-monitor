@@ -150,7 +150,7 @@ D.quer("receitas", function() cacheC = nil end)
 D.em("SKILL_LINES_CHANGED", function() cacheC = nil end)
 
 local TIPO = D.tab({ dez = TR"Desencantar", criadez = TR"Criar e desencantar", fundir = TR"Fundir", prosp = TR"Prospectar", junta = TR"Juntar ou dividir", cria = TR"Criar" })
-local tela, lista, det, tit, bcabe, pil, modo, sel, faixa, vz = nil, nil, nil, nil, nil, {}, "vende", nil, nil, nil
+local tela, lista, det, tit, bcabe, pil, modo, sel, faixa, fbt = nil, nil, nil, nil, nil, {}, "vende", nil, nil, { t = {} }
 local function virgula(v) return (string.format("%.1f", v):gsub("%.", ",")) end
 local function ritmo(v)
   if not v or v <= 0 then return TR"vendas: sem dado" end
@@ -159,11 +159,33 @@ local function ritmo(v)
   return TR"vende 1 a cada " .. math.ceil(1 / v) .. TR" dias"
 end
 local function porDia(v) return v >= 1 and TR"uns " .. D.num(floor(v + .5)) .. TR" por dia" or TR"1 a cada " .. math.ceil(1 / v) .. TR" dias" end
--- a maior faixa que compensa; com "Cabe no meu ouro", a maior que dá para pagar
+-- FILTROS de um clique: conc = no máximo tantos anúncios de outros depois da tua compra; gasta e ganha em ouro. nil = desligado
+local FILTRO = { { "conc", "Concorrentes até", { 1, 3, 5 } }, { "gasta", "Gastar até", { 10, 50, 200 } }, { "ganha", "Ganhar no mínimo", { 5, 20, 100 } } }
+local function fil(k) local c = D.db.cfg.opf; return c and c[k] end
+local function filtrando() return fil("conc") or modo ~= "caro" and (fil("gasta") or fil("ganha")) end
+-- anúncios de outros vendedores agora; nil quando o que se vende não é o próprio item (desencantar, prospectar)
+local function anuncios(d)
+  if d.fora or d.tipo == "dez" or d.tipo == "criadez" or d.r and #d.r.outs > 1 then return nil end
+  if not d.an then local n = 0; for _, l in ipairs(d.ls or alheias(d.id)) do n = n + l.an end; d.an = n end
+  return d.an
+end
+-- quantos sobram para concorrer contigo depois de comprar a faixa z
+local function sobram(d, z)
+  local n = anuncios(d)
+  if n and z and z.k and d.ls then for k = 1, z.k do n = n - d.ls[k].an end end
+  return n
+end
+-- a maior faixa que compensa e passa nos filtros; em criar, a menor. Com "Cabe no meu ouro", só o que dá para pagar
+local function serve(d, z)
+  local c, g, l = fil("conc"), fil("gasta"), fil("ganha")
+  if D.db.cfg.cabe and z.custo > GetMoney() or g and z.custo > g * OURO or l and z.lucro < l * OURO then return false end
+  if c then local n = sobram(d, z); return n ~= nil and n <= c end
+  return true
+end
 local function melhor(d)
   if not d.fx then return nil end
-  if d.r then return d.fx[1] end
-  for k = #d.fx, 1, -1 do if not D.db.cfg.cabe or d.fx[k].custo <= GetMoney() then return d.fx[k] end end
+  if d.r then for _, z in ipairs(d.fx) do if serve(d, z) then return z end end; return nil end
+  for k = #d.fx, 1, -1 do if serve(d, d.fx[k]) then return d.fx[k] end end
 end
 local function menor(d) if d.fora then return d.fora ~= true and d.fora or nil end; return d.ls and d.ls[1] and d.ls[1].p or d.r and (D.menorAgora(d.id)) or nil end
 local function demora(d, f) return max(1, math.ceil(f.un / (d.v * METADE))) end
@@ -174,6 +196,7 @@ local function detalhe()
   if not d then det:Hide(); det.vz:Show(); return end
   det:Show(); det.vz:Hide(); det.ic:SetTexture(D.icone(d.id)); det.t:SetText(d.nome)
   for _, b in ipairs(det.fx) do b:Hide() end
+  det.q3:SetText("")
   for _, l in ipairs(det.l) do l.a:SetText(""); l.b:SetText(""); l.id = nil end
   local function linha(k, a, b, id) local l = det.l[k]; if l then l.a:SetText(a); l.b:SetText(b or ""); l.id = id end end
   local tres = d.r or d.g; det.b1:SetWidth(tres and 102 or 144); det.b2:SetWidth(tres and 72 or 118); if tres then det.b3:Show() else det.b3:Hide() end
@@ -194,9 +217,21 @@ local function detalhe()
     det.obs:SetText(TR"O preço que aparecia na lista era de antes. Quem estava barato já vendeu ou cancelou."); return
   end
   local f = faixa
-  local n = #d.fx; local ini = max(0, n - #det.fx)
+  local an, so = anuncios(d), sobram(d, f)
+  if an then det.q3:SetText(d.r and TR"concorrentes: " .. H.txt .. D.num(an) .. "|r" or D.num(an) .. TR" à venda, " .. (so == 0 and H.bom .. TR"fica só o teu|r" or TR"sobram " .. H.txt .. D.num(so) .. "|r")) end
+  -- botões e linhas dividem a mesma altura: receita com muito material mostra menos botões; a lista de preços fica com o que sobra
+  local alt = det:GetHeight() - 235
+  local n = #d.fx; local m = min(n, d.r and max(1, floor((alt - 16 * #d.r.reag) / 25)) or 3, 5)
+  local cabe = min(#det.l, max(1, floor((alt - 25 * m) / 16)))
+  local ix = n; for k, z in ipairs(d.fx) do if z == f then ix = k end end
+  local ini = min(max(0, ix - math.ceil((m + 1) / 2)), n - m) -- a escolhida sempre à vista, com as vizinhas ao lado
+  det.q2:SetPoint("TOPLEFT", det, "TOPLEFT", 14, -140 - 25 * m); det.q3:SetPoint("TOPRIGHT", det, "TOPRIGHT", -14, -140 - 25 * m)
+  for k, l in ipairs(det.l) do
+    local y = -156 - 25 * m - (k - 1) * 16
+    l.a:SetPoint("TOPLEFT", det, "TOPLEFT", 14, y); l.b:SetPoint("TOPRIGHT", det, "TOPRIGHT", -14, y); l.z:SetPoint("TOPLEFT", det, "TOPLEFT", 12, y + 1)
+  end
   for k, b in ipairs(det.fx) do
-    local z = d.fx[ini > 0 and k > 1 and ini + k or k] -- faixas demais: a primeira e as maiores
+    local z = k <= m and d.fx[ini + k]
     if z then
       b.f = z; b:Liga(z == f); b.e:SetText(TR"Gasta " .. D.din(z.custo)); b.d:SetText(H.bom .. TR"ganha " .. D.din(z.lucro) .. "|r")
       b.m:SetText(z.vezes and z.vezes .. (z.vezes > 1 and TR" vezes" or TR" vez") or D.num(z.un) .. TR" un."); b:Show()
@@ -210,7 +245,8 @@ local function detalhe()
     det.q2:SetText(TR"Compre os materiais")
     for k, x in ipairs(d.r.reag) do
       local v, q, tem = d.via[k], x[2] * f.vezes, GetItemCount(x[1], true) or 0
-      linha(k, D.num(q) .. "x " .. D.nome(x[1]) .. (type(v.via) == "table" and TR" (tu faz)" or "") .. (tem > 0 and H.bom .. TR"  tem " .. tem .. "|r" or ""), D.din(v.c * q), x[1])
+      if k < cabe or #d.r.reag <= cabe then linha(k, D.num(q) .. "x " .. D.nome(x[1]) .. (type(v.via) == "table" and TR" (tu faz)" or "") .. (tem > 0 and H.bom .. TR"  tem " .. tem .. "|r" or ""), D.din(v.c * q), x[1])
+      elseif k == cabe then linha(k, TR"e mais " .. (#d.r.reag - k + 1) .. TR" materiais", "") end
     end
     obs = (d.dia and TR"Dá para vender " .. porDia(d.dia) .. "." or TR"Ainda não sei quanto vende por dia.")
       .. (d.r.sei == nil and d.r.prof ~= "Combinar" and " " .. TR"Abra a janela da profissão uma vez para eu saber se tu tem a receita." or "") .. (not d.conf and " " .. H.ruim .. TR"Confira o preço antes.|r" or "")
@@ -231,9 +267,9 @@ local function detalhe()
     for _, l in ipairs(d.ls) do
       if falta <= 0 then break end
       local q = min(falta, l.un); falta = falta - q; k = k + 1
-      if k < #det.l or falta <= 0 and k == #det.l then linha(k, D.num(q) .. TR" un. de " .. D.din(l.p), D.din(q * l.p)) else ns = ns + 1; sobra = sobra + q * l.p end
+      if k < cabe or falta <= 0 and k == cabe then linha(k, D.num(q) .. TR" un. de " .. D.din(l.p), D.din(q * l.p)) else ns = ns + 1; sobra = sobra + q * l.p end
     end
-    if ns > 0 then linha(#det.l, TR"e mais " .. ns .. TR" preços", D.din(sobra)) end
+    if ns > 0 then linha(cabe, TR"e mais " .. ns .. TR" preços", D.din(sobra)) end
   end
   det.obs:SetText(obs)
 end
@@ -264,14 +300,17 @@ function pinta()
   D.conta("oport", #o.vende > 0 and #o.vende or "")
   local c = modo == "criar" and D.criar() or nil
   local d = c or o[modo]
-  if modo ~= "caro" and D.db.cfg.cabe then local z = {}; for _, x in ipairs(d) do if x.r and x.fx[1].custo <= GetMoney() or not x.r and melhor(x) then z[#z + 1] = x end end; d = z end
+  if modo == "caro" and fil("conc") then local z = {}; for _, x in ipairs(d) do if anuncios(x) <= fil("conc") then z[#z + 1] = x end end; d = z
+  elseif modo ~= "caro" and (D.db.cfg.cabe or filtrando()) then local z = {}; for _, x in ipairs(d) do if melhor(x) then z[#z + 1] = x end end; d = z end
+  for _, b in ipairs(fbt) do b:Liga(fil(b.k) == b.v); if modo == "caro" and b.k ~= "conc" then b:Hide() else b:Show() end end
+  for _, x in ipairs(fbt.t) do if modo == "caro" and x.k ~= "conc" then x:Hide() else x:Show() end end
   for k, b in pairs(pil) do b:Liga(k == modo) end
   bcabe:Liga(D.db.cfg.cabe and true or false); if modo == "caro" then bcabe:Hide() else bcabe:Show() end
   tit:SetText(modo == "vende" and TR"Para comprar e revender em 1 dia. Compre até o preço indicado e anuncie logo abaixo do próximo."
     or modo == "armas" and TR"Armas e armaduras com alguém vendendo bem abaixo do normal. Compre e revenda."
     or modo == "criar" and (c.tem and TR"Com as profissões deste personagem: compre o material, crie e venda." .. (c.enc and "" or TR" Desencantar aparece para quem tem Enchanting.") or TR"Este personagem não tem profissão que cria itens.")
     or TR"O menor preço está 1,5x o normal ou mais. Se tu tem o item, é hora de anunciar.")
-  lista.vazio:SetText(not D.scan.ultimo() and TR"Escaneie a AH ou atualize pelo site para ver as oportunidades." or D.db.cfg.cabe and modo ~= "caro" and TR"Nada que caiba no teu ouro agora." or D.base.t == 0 and TR"Ainda juntando histórico: as oportunidades aparecem depois de 3 dias diferentes com scan ou preços do site." or TR"Nada aqui com os preços de agora.")
+  lista.vazio:SetText(not D.scan.ultimo() and TR"Escaneie a AH ou atualize pelo site para ver as oportunidades." or filtrando() and TR"Nada passa nestes filtros agora. Clique no filtro aceso para desligar." or D.db.cfg.cabe and modo ~= "caro" and TR"Nada que caiba no teu ouro agora." or D.base.t == 0 and TR"Ainda juntando histórico: as oportunidades aparecem depois de 3 dias diferentes com scan ou preços do site." or TR"Nada aqui com os preços de agora.")
   if lista.qual ~= modo then lista.qual = modo; lista:Titulos(nil, lista[modo == "caro" and "tc" or modo == "criar" and "tk" or "tv"], nil, { modo == "caro" and 2 or 3, -1 }) end
   local velho, vf = sel, faixa; sel, faixa = nil, nil
   if velho and velho.fora then local z = {}; for k, x in ipairs(d) do z[k] = x end; z[#z + 1] = velho; d = z end -- fica à vista até escolher outro
@@ -291,22 +330,39 @@ D.tela("oport", TR"Oportunidades", TR"Oportunidades", function(t)
   bcabe = T.botao(t, 132, 28, TR"Cabe no meu ouro", function() D.db.cfg.cabe = not D.db.cfg.cabe or nil; faixa = nil; sel = nil; lista.ini = 1; pinta() end); bcabe:SetPoint("TOPRIGHT", t, "TOPRIGHT", 0, 0)
   bcabe.dica = TR"Mostra só o que dá para pagar com o ouro que tu tem agora."
   tit = T.texto(t, 11.5, K.mudo, "LEFT", t.w - 10); tit:SetPoint("TOPLEFT", t, "TOPLEFT", 2, -37)
-  local LD = 296; local LL, A = t.w - LD - 10, t.a - 58
-  local c = T.quadro(t, LL, A, K.sup, K.linha, 12); c:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -58)
+  local fx = 2
+  for _, g in ipairs(FILTRO) do
+    local l = T.texto(t, 11.5, K.mudo); l:SetPoint("LEFT", t, "TOPLEFT", fx, -67); l:SetText(TR(g[2])); l.k = g[1]; table.insert(fbt.t, l)
+    fx = fx + math.ceil(l:GetStringWidth()) + 6
+    for _, v in ipairs(g[3]) do
+      local w = g[1] == "conc" and 30 or v >= 100 and 44 or 38
+      local b = T.botao(t, w, 24, g[1] == "conc" and tostring(v) or D.num(v) .. "g", function(s)
+        local o = D.db.cfg.opf or {}; D.db.cfg.opf = o
+        if o[s.k] == s.v then o[s.k] = nil else o[s.k] = s.v end
+        faixa, sel = nil, nil; lista.ini = 1; pinta(); olha()
+      end); b:SetPoint("TOPLEFT", t, "TOPLEFT", fx, -55); b.k, b.v = g[1], v; fbt[#fbt + 1] = b; fx = fx + w + 3
+      b.dica = g[1] == "conc" and TR"Mostra só o que fica com no máximo estes anúncios de outros, já sem os que tu compraria. Clique de novo para desligar."
+        or g[1] == "gasta" and TR"Mostra só o que dá para comprar gastando até isso. Clique de novo para desligar." or TR"Mostra só o que rende isso ou mais, já sem os 5% da AH. Clique de novo para desligar."
+    end
+    fx = fx + 11
+  end
+  local LD, TOPO = 296, 86; local LL, A = t.w - LD - 10, t.a - TOPO
+  local c = T.quadro(t, LL, A, K.sup, K.linha, 12); c:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -TOPO)
+  local function nan(d) local n = anuncios(d); return n and H.txt .. D.num(n) .. "|r" .. TR" na AH · " or "" end
   lista = T.lista(c, LL - 16, A - 35, function() return 42 end, function(r)
     r.ic = T.icone(r, 30); r.ic:SetPoint("LEFT", r, "LEFT", 6, 0)
     r.n = T.texto(r, 13, K.txt, "LEFT", LL - 158); r.n:SetHeight(14); r.n:SetPoint("TOPLEFT", r, "TOPLEFT", 44, -7)
-    r.s = T.texto(r, 11, K.mudo2, "LEFT", LL - 158); r.s:SetHeight(13); r.s:SetPoint("TOPLEFT", r, "TOPLEFT", 44, -24)
+    r.s = T.texto(r, 11, K.mudo2, "LEFT", LL - 144); r.s:SetHeight(13); r.s:SetPoint("TOPLEFT", r, "TOPLEFT", 44, -24)
     r.l = T.texto(r, 13, K.txt, "RIGHT"); r.l:SetPoint("TOPRIGHT", r, "TOPRIGHT", -8, -7)
     r.c = T.texto(r, 11, K.mudo2, "RIGHT"); r.c:SetPoint("TOPRIGHT", r, "TOPRIGHT", -8, -24)
   end, function(r, d)
     r.ic:SetTexture(D.icone(d.id)); r.n:SetText(d.nome)
     if d.tipo == "caro" then
-      r.s:SetText(ritmo(d.v)); r.l:SetText(D.din(d.p)); r.c:SetText(H.roxo .. virgula(d.p / d.x.base) .. TR"x o normal|r")
+      r.s:SetText(nan(d) .. ritmo(d.v)); r.l:SetText(D.din(d.p)); r.c:SetText(H.roxo .. virgula(d.p / d.x.base) .. TR"x o normal|r")
     else
       local z = f(d)
       local p = menor(d); p = p and TR"menor " .. H.txt .. D.din(p) .. "|r · " or ""
-      r.s:SetText(p .. (TIPO[d.tipo] and TIPO[d.tipo] .. (d.dia and " · " .. porDia(d.dia) or "") or porDia(d.v)) .. (d.estranho and H.ruim .. TR" · barato demais|r" or ""))
+      r.s:SetText(nan(d) .. p .. (TIPO[d.tipo] and TIPO[d.tipo] .. (d.dia and " · " .. porDia(d.dia) or "") or porDia(d.v)) .. (d.estranho and H.ruim .. TR" · barato demais|r" or ""))
       if d.fora then r.l:SetText(H.mudo .. TR"não compensa mais|r"); r.c:SetText("")
       else r.l:SetText(H.bom .. TR"ganha " .. D.din(z.lucro) .. "|r"); r.c:SetText(TR"gasta " .. D.din(z.custo)) end
     end
@@ -318,12 +374,13 @@ D.tela("oport", TR"Oportunidades", TR"Oportunidades", function(t)
   local gasta, ganha = { TR"Gasta", function(d) return f(d).custo end, 1, R1 - 46, "RIGHT" }, { TR"Ganha", function(d) return f(d).lucro end, -1, R1, "RIGHT" }
   local ret = { TR"Retorno", function(d) return f(d).lucro / f(d).custo end, -1, R1 - 92, "RIGHT", TR"Quanto ganha para cada ouro gasto." }
   local me = { TR"Menor preço", menor, 1, 128, "RIGHT", TR"Quanto custa agora a unidade mais barata." }
-  lista.tv = { item, me, { TR"Vendas", function(d) return d.v end, -1, 190, "RIGHT", TR"Os que mais vendem primeiro." }, gasta, ganha, ret }
-  lista.tk = { item, { TR"Tipo", function(d) return TIPO[d.tipo] end, 1, 126, "RIGHT" }, { TR"Vendas", function(d) return d.dia end, -1, 194, "RIGHT", TR"Os que mais vendem primeiro." }, gasta, ganha, ret }
-  lista.tc = { item, { TR"Vendas", lista.tv[3][2], -1, 180, "RIGHT", TR"Os que mais vendem primeiro." }, { TR"Contra o normal", function(d) return d.p / d.x.base end, -1, R1 - 74, "RIGHT" }, { TR"Menor preço", function(d) return d.p end, -1, R1, "RIGHT" } }
+  local na = function(x) return { TR"Na AH", anuncios, 1, x, "RIGHT", TR"Quantos anúncios de outros tem agora. Menos anúncios, menos concorrência." } end
+  lista.tv = { item, me, { TR"Vendas", function(d) return d.v end, -1, 190, "RIGHT", TR"Os que mais vendem primeiro." }, gasta, ganha, ret, na(232) }
+  lista.tk = { item, { TR"Tipo", function(d) return TIPO[d.tipo] end, 1, 126, "RIGHT" }, { TR"Vendas", function(d) return d.dia end, -1, 194, "RIGHT", TR"Os que mais vendem primeiro." }, gasta, ganha, ret, na(238) }
+  lista.tc = { item, { TR"Vendas", lista.tv[3][2], -1, 180, "RIGHT", TR"Os que mais vendem primeiro." }, { TR"Contra o normal", function(d) return d.p / d.x.base end, -1, R1 - 74, "RIGHT" }, { TR"Menor preço", function(d) return d.p end, -1, R1, "RIGHT" }, na(128) }
 
-  det = T.quadro(t, LD, A, K.sup, K.linha, 12); det:SetPoint("TOPRIGHT", t, "TOPRIGHT", 0, -58)
-  det.vz = T.quadro(t, LD, A, K.sup, K.linha, 12); det.vz:SetPoint("TOPRIGHT", t, "TOPRIGHT", 0, -58); det.vz:Hide() -- sem item escolhido fica o quadro vazio
+  det = T.quadro(t, LD, A, K.sup, K.linha, 12); det:SetPoint("TOPRIGHT", t, "TOPRIGHT", 0, -TOPO)
+  det.vz = T.quadro(t, LD, A, K.sup, K.linha, 12); det.vz:SetPoint("TOPRIGHT", t, "TOPRIGHT", 0, -TOPO); det.vz:Hide() -- sem item escolhido fica o quadro vazio
   local w = LD - 24
   det.ic = T.icone(det, 34); det.ic:SetPoint("TOPLEFT", det, "TOPLEFT", 14, -12)
   det.t = T.texto(det, 14, K.txt, "LEFT", w - 48); det.t:SetHeight(16); det.t:SetPoint("TOPLEFT", det, "TOPLEFT", 58, -12)
@@ -339,10 +396,11 @@ D.tela("oport", TR"Oportunidades", TR"Oportunidades", function(t)
     b.m = T.texto(b, 11, K.mudo, "CENTER"); b.m:SetPoint("CENTER", b, "CENTER", -4, 0)
   end
   det.q2 = T.texto(det, 11.5, K.mudo); det.q2:SetPoint("TOPLEFT", det, "TOPLEFT", 14, -265)
+  det.q3 = T.texto(det, 11.5, K.mudo, "RIGHT"); det.q3:SetPoint("TOPRIGHT", det, "TOPRIGHT", -14, -265)
   det.l = {}
-  for k = 1, 6 do
+  for k = 1, 8 do
     local a = T.texto(det, 12, K.txt, "LEFT", w - 70); a:SetHeight(13); a:SetPoint("TOPLEFT", det, "TOPLEFT", 14, -281 - (k - 1) * 16)
-    local b = T.texto(det, 12, K.txt, "RIGHT"); b:SetPoint("TOPRIGHT", det, "TOPRIGHT", -14, -281 - (k - 1) * 16); local l = { a = a, b = b }; det.l[k] = l; D.zonaItem(det, 12, -280 - (k - 1) * 16, w, 15, function() return l.id end)
+    local b = T.texto(det, 12, K.txt, "RIGHT"); b:SetPoint("TOPRIGHT", det, "TOPRIGHT", -14, -281 - (k - 1) * 16); local l = { a = a, b = b }; det.l[k] = l; l.z = D.zonaItem(det, 12, -280 - (k - 1) * 16, w, 15, function() return l.id end)
   end
   det.obs = T.texto(det, 11, K.mudo2, "LEFT", w - 4)
   det.b1 = T.botao(det, 144, 28, "", function()

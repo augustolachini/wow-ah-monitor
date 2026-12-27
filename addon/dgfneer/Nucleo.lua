@@ -1,6 +1,6 @@
 -- dgfneer: base do addon (dinheiro, banco, eventos). Código próprio, escrito do zero.
 local _, D = ...
-D.versao = "0.13.1"
+D.versao = "0.14.0"
 D.base = DGFNEER_HIST or { t = 0, itens = {} }
 D.semDados = not DGFNEER_HIST -- a pasta dgfneer_historico não veio junto ou está desligada
 local floor, fmt = math.floor, string.format
