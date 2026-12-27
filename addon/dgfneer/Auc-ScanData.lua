@@ -1,0 +1,1 @@
+AucScanData = nil
