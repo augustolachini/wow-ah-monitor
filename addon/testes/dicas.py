@@ -31,6 +31,7 @@ for t in ("oport", "oficina", "comprar"):
 lua("NS.abrir('oficina') rodar(5) local l=LINHA(function(d) return d.r end) l.scr.OnClick(l) rodar(3)"); tela("i5-oficina")
 lua("CLICA('Ver na AH') NAAH()")
 # vendedor na lista, inclusive quando o nome chega depois do anúncio
+lua("local o,k={},0 for _,a in ipairs(ANUN) do if a[2]=='Saronite Bar' then k=k+1 end if a[2]~='Saronite Bar' or k<=45 then o[#o+1]=a end end for i=#ANUN,1,-1 do ANUN[i]=o[i] end")  # uma página só, para o teste não depender do scan do dia
 lua("DONO=nil local k=0 for _,a in ipairs(ANUN) do if a[2]=='Saronite Bar' then k=k+1 a[6]='Vendedor'..(k%4) if k%5==0 then a[6]=nil end end end NS.pesquisar('\"Saronite Bar\"','lista') rodar(20)")
 print("antes:", lua("local n,v=0,0 for _,f in ipairs(TODOS) do if f.dado and f.a and f.a.dono and f:IsVisible() then n=n+1 if not f.dado.dono then v=v+1 end end end return n..' linhas, sem nome '..v"))
 lua("for _,a in ipairs(ANUN) do if a[2]=='Saronite Bar' and not a[6] then a[6]='Atrasado' end end evento('AUCTION_ITEM_LIST_UPDATE') rodar(1)")

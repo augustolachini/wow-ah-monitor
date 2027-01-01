@@ -211,7 +211,7 @@ local function pinta()
     if enc and (not qual or qual == "Enchanting") then for _, z in ipairs(daBag(enc)) do d[#d + 1] = z end end
     for _, z in ipairs(calcula(m, filtra, enc and function(id) return D.renda(id, enc) end)) do if not qual or z.r.prof == qual or z.desenc and qual == "Enchanting" then d[#d + 1] = z end end
   end
-  lista.vazio:SetText(#ps == 0 and TR"Este personagem não tem profissão que cria itens." or not D.scan.ultimo() and TR"Escaneie a AH ou atualize pelo site para ver o que dá lucro." or TR"Nada dá lucro aqui com os preços de agora.")
+  lista.vazio:SetText(#ps == 0 and TR"Este personagem não tem profissão que cria itens." or not D.scan.ultimo() and TR"Escaneie a AH para ver o que dá lucro." or TR"Nada dá lucro aqui com os preços de agora.")
   local falta; for _, p in ipairs(ps) do if (not qual or p == qual) and not s[p] then falta = falta or p end end
   dica:SetText(falta and TR"Abra a janela de " .. falta .. TR" uma vez para o dgfneer saber quais receitas tu tem." or m.Enchanting and qual ~= "Tailoring" and TR"Criar e vender, criar e desencantar ou desencantar o que tu tem na bag. Já sem os 5% da AH." or TR"Do que mais rende por dia para o que menos rende, já sem os 5% da AH.")
   local velho = sel; sel = nil

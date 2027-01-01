@@ -304,5 +304,6 @@ function D.abrir(id)
   local antes, ja = D.aberta, D.J:IsShown(); abrir(id)
   if id ~= "perfil" or antes == id and ja then return end
   D.gerarPerfil(); marca()
-  st:SetText(ajudando() and TR"O botão já copia: a tela do jogo recarrega em um instante." or TR"O código já está selecionado: aperte Ctrl+C. Com o \"Jogar com dgfneer\" aberto, o botão copia sozinho.")
+  st:SetText(ajudando() and TR"O botão já copia: a tela do jogo recarrega em um instante." or D.extra() and TR"O código já está selecionado: aperte Ctrl+C. Com o \"Jogar com dgfneer\" aberto, o botão copia sozinho." or TR"O código já está selecionado: aperte Ctrl+C.")
 end
+D.telas.perfil.frase = function() return TR"O teu personagem e o código para o site." end

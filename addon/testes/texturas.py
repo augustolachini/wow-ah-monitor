@@ -21,3 +21,11 @@ def lupa(x, y):
 tga("lupa.tga", 32, lupa)
 tga("xis.tga", 32, lambda x, y: min(abs(x - y), abs(x + y - 32)) / 1.414 <= 2 and 7 <= x <= 25)
 tga("seta.tga", 32, lambda x, y: 10 <= y <= 22 and abs(x - 16) <= (y - 10))
+# Dungeons: ponto do caminho, luz que anda e o mapa dobrado do menu
+def suave(nome, n, al):
+    b = bytearray(struct.pack("<BBBHHBHHHHBB", 0, 0, 2, 0, 0, 0, 0, 0, n, n, 32, 8))
+    for y in range(n):
+        for x in range(n): b += bytes((255, 255, 255, round(255 * max(0, min(1, al(math.hypot(x + .5 - n / 2, y + .5 - n / 2) / (n / 2)))))))
+    (S / nome).write_bytes(b)
+suave("ponto.tga", 32, lambda r: (.97 - r) * 9)
+suave("luz.tga", 64, lambda r: max(0, 1 - r) ** 2.2)

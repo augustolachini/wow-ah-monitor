@@ -222,6 +222,16 @@ function T.ajuda(pai, s, txt)
   a:SetScript("OnEnter", function() GameTooltip:SetOwner(a, "ANCHOR_TOP"); GameTooltip:SetText(D.L(txt), 1, 1, 1, 1, 1); GameTooltip:Show() end)
   a:SetScript("OnLeave", function() GameTooltip:Hide() end)
 end
+-- Tab vai para o próximo campo da tela (Shift+Tab volta): de cima para baixo, da esquerda para a direita
+local campos = {}
+local function outro(s)
+  local o, k = {}, 1
+  for i, e in ipairs(campos) do if e:IsVisible() then o[#o + 1] = { e = e, i = i, y = -math.floor((e:GetTop() or 0) / 12 + .5), x = e:GetLeft() or 0 } end end
+  table.sort(o, function(a, b) if a.y ~= b.y then return a.y < b.y elseif a.x ~= b.x then return a.x < b.x end; return a.i < b.i end)
+  for i, z in ipairs(o) do if z.e == s then k = i end end
+  local z = o[(k - 1 + (IsShiftKeyDown() and -1 or 1)) % #o + 1]
+  if z and z.e ~= s then s:ClearFocus(); z.e:SetFocus(); z.e:HighlightText() end
+end
 function T.campo(pai, w, a, dica, fn)
   local c = T.quadro(pai, w, a, K.fundo, K.linha2, math.min(a / 2, 12))
   local e = CreateFrame("EditBox", nil, c)
@@ -231,11 +241,38 @@ function T.campo(pai, w, a, dica, fn)
   local function ve(s) if s:GetText() == "" then s.d:Show() else s.d:Hide() end end
   e:SetScript("OnTextChanged", function(s, ...) ve(s); if s.muda then s.muda(s:GetText(), ...) end end)
   e:SetScript("OnEscapePressed", function(s) s:ClearFocus() end)
+  e:SetScript("OnTabPressed", outro); campos[#campos + 1] = e
+  e:SetScript("OnEnter", function(s) if s.explica then GameTooltip:SetOwner(s, "ANCHOR_TOP"); GameTooltip:SetText(s.explica, 1, 1, 1, 1, 1); GameTooltip:Show() end end)
+  e:SetScript("OnLeave", function(s) if s.explica then GameTooltip:Hide() end end)
   e:SetScript("OnEnterPressed", function(s) s:ClearFocus(); if fn then fn(s:GetText()) end end)
   e:SetScript("OnEditFocusGained", function() c:Pinta(K.fundo, K.acento) end)
-  e:SetScript("OnEditFocusLost", function(s) c:Pinta(K.fundo, K.linha2); if s.saiu then s.saiu(s:GetText()) end end)
+  e:SetScript("OnEditFocusLost", function(s) s:HighlightText(0, 0); c:Pinta(K.fundo, K.linha2); if s.saiu then s.saiu(s:GetText()) end end)
   c.e = e
   function c:Texto(t) e:SetText(t or ""); e:SetCursorPosition(0); ve(e) end
+  return c
+end
+
+-- valor em três campos: gold, silver e copper. Para quem usa é um campo só: GetText devolve "6g 50s 0c", ou "" com os três vazios
+function T.dinheiro(pai, w, a, nome)
+  local c, e, cs, x = CreateFrame("Frame", nil, pai), {}, {}, 0
+  c:SetWidth(w); c:SetHeight(a); c.din, c.e, c.cs = nome, e, cs
+  for i, lw in ipairs({ w - 96, 44, 44 }) do
+    local q = T.campo(c, lw, a, ""); q:SetPoint("TOPLEFT", c, "TOPLEFT", x, 0); x = x + lw + 4; cs[i] = q.e
+    q.e:SetNumeric(true); q.e:SetMaxLetters(i == 1 and 6 or 2); q.e:ClearAllPoints(); q.e:SetPoint("TOPLEFT", q, "TOPLEFT", 8, 0); q.e:SetPoint("BOTTOMRIGHT", q, "BOTTOMRIGHT", -18, 0)
+    local m = T.texto(q, 12, K.mudo, "RIGHT"); m:SetPoint("RIGHT", q, "RIGHT", -8, 0); m:SetText(D.moeda[i])
+    q.e.muda = function(_, pessoa) if e.muda and not c.pondo then e.muda(e:GetText(), pessoa) end end
+    q.e.saiu = function() if e.saiu then e.saiu(e:GetText()) end end
+  end
+  function e:GetText()
+    local g, s, k = cs[1]:GetText(), cs[2]:GetText(), cs[3]:GetText()
+    if g .. s .. k == "" then return "" end
+    return (tonumber(g) or 0) .. "g " .. (tonumber(s) or 0) .. "s " .. (tonumber(k) or 0) .. "c"
+  end
+  function c:Texto(t)
+    local n = D.lerDin(t); c.pondo = true
+    for i, v in ipairs({ n and math.floor(n / 10000) or "", n and math.floor(n / 100) % 100 or "", n and n % 100 or "" }) do cs[i]:SetText(v == "" and "" or string.format("%d", v)); cs[i]:SetCursorPosition(0) end
+    c.pondo = nil; if e.muda then e.muda(e:GetText()) end
+  end
   return c
 end
 

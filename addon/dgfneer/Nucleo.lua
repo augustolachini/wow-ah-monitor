@@ -1,6 +1,6 @@
 -- dgfneer: base do addon (dinheiro, banco, eventos). Código próprio, escrito do zero.
 local _, D = ...
-D.versao = "0.14.0"
+D.versao = "0.17.0"
 D.base = DGFNEER_HIST or { t = 0, itens = {} }
 D.semDados = not DGFNEER_HIST -- a pasta dgfneer_historico não veio junto ou está desligada
 local floor, fmt = math.floor, string.format
@@ -86,7 +86,7 @@ D.em("ADDON_LOADED", function(nome)
   D.db = DGFNEER_DB
   D.db.v, D.db.cfg, D.db.reinos = 1, D.db.cfg or {}, D.db.reinos or {}
   local c = D.db.cfg
-  for k, v in pairs({ blizz = true, abrir = true, confirma = true, dPreco = true, dVend = true, dDes = true, baixa = 1, desc = 0, dur = 2, pilha = {}, listas = {}, recentes = {}, giro = { roi = 20, dia = 100, teto = true } }) do if c[k] == nil then c[k] = v end end
+  for k, v in pairs({ blizz = true, abrir = true, confirma = true, dPreco = true, dVend = true, dDes = true, dStats = true, baixa = 1, desc = 0, dur = 2, pilha = {}, listas = {}, recentes = {}, giro = { roi = 20, dia = 100, teto = true } }) do if c[k] == nil then c[k] = v end end
 end)
 D.em("PLAYER_LOGIN", function()
   local k = GetRealmName() .. "-" .. (UnitFactionGroup("player") or "?")
@@ -109,6 +109,8 @@ D.em("PLAYER_LOGIN", function()
   DGFNEER_HIST, DGFNEER_HIST_HORDE, DGFNEER_SERIE_HORDE, DGFNEER_PRONTO = nil, nil, nil, nil
   D.avisa("pronto")
 end)
+-- "Atualizar pelo site" é um extra: só aparece para quem ligou em Opções ou já usa o "Jogar com dgfneer"
+function D.extra() local e = D.db.cfg.extra; if e ~= nil then return e end; return D.ajuda ~= nil end
 D.em("AUCTION_HOUSE_SHOW", function() D.naAH = true; D.avisa("ah", true) end)
 D.em("AUCTION_HOUSE_CLOSED", function() D.naAH = false; D.avisa("ah", false) end)
 

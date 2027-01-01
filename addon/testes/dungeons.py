@@ -1,0 +1,59 @@
+# Módulo Dungeons: dados, lista, caminho animado, loot, quests, como chegar, tecla M e progresso. DGF_ROTEIRO=dungeons.py
+lua("""function ACHA(t) for i=#TODOS,1,-1 do local f=TODOS[i] if f.tipo=='Button' and f.t and f.t.txt:gsub('|c%x%x%x%x%x%x%x%x',''):gsub('|r','')==t and f:IsVisible() then return f end end end
+function CLICA(t) local b=ACHA(t) assert(b,'sem botão '..t) assert(b.ligado~=false,'desligado '..t) b.scr.OnClick(b) end
+function TEM(p) for _,f in ipairs(TODOS) do if f.tipo=='FontString' and f:IsVisible() and f.txt:gsub('|c%x%x%x%x%x%x%x%x',''):gsub('|r',''):find(p,1,true) then return f.txt end end end
+P=NS.P V=P.v UnitLevel=function() return 72 end
+NS.J:Show() NS.abrir('dungeons') rodar(.5)""")
+tela("d1-lista")
+# 1. todos os dados desenham: cada dungeon, cada boss, cada aba, sem erro e com a bolinha chegando
+print(lua("""local nd,nb,nl,nq,mx=0,0,0,0,0
+for _,d in ipairs(NS.dg) do nd=nd+1 NS.dungeon(d)
+ assert(#V.esq.dados>=#d.b) for _,p in ipairs(d.en1) do assert(p[1]>=0 and p[1]<=1 and p[2]>=0 and p[2]<=1,d.id) end
+ for _,b in ipairs(d.ordem) do nb=nb+1 V.pn.escolhe(b) local t=P.dicas(b) assert(#t>0,b.n) for _,x in ipairs(t) do assert(not x:find('%%s'),x) end
+  for _,x in ipairs(P.loot(b)) do nl=nl+1 assert(x.nome~='?',b.n..x.id) end
+  if b.rt then assert(V.pn.m.total>=0) for _,s in ipairs(b.rt) do assert(d.a[s.a],d.id) end
+   local g=0 while V.pn.m.q and g<400 do V.pn.m.corpo.scr.OnUpdate(V.pn.m.corpo,.1) g=g+1 end assert(g<400,b.n) mx=math.max(mx,g/10) end end
+ nq=nq+#P.quests(d) for _,a in ipairs({'loot','quests','ir','mapa'}) do for k,bt in pairs(V.ab) do if k==a then bt.scr.OnClick(bt) end end end end
+return nd..' dungeons, '..nb..' bosses, '..nl..' de loot, '..nq..' quests da Alliance; caminho mais demorado '..mx..'s'"""))
+# 2. bolinha anda, troca de andar e para; tudo em ordem visita os bosses na ordem
+print(lua("""NS.dungeon(P.porId['utgarde-keep'],nil,true) local m=V.pn.m local b=V.pn.b assert(b.num==1 and m.q)
+local o={} CLICA('Passear por todos') local ant for i=1,900 do m.corpo.scr.OnUpdate(m.corpo,.1) if V.pn.b~=ant then ant=V.pn.b o[#o+1]=ant.num end if not m.q then break end end assert(not m.q,'não parou') return table.concat(o,' > ')"""))
+for i, (k, n) in enumerate((("utgarde-keep", 2), ("wailing-caverns", 4), ("mechanar", 3), ("gundrak", 2), ("deadmines", 3), ("halls-of-reflection", 2), ("forge-of-souls", 0))):
+    if lua(f"return tostring(P.porId['{k}']~=nil)") == "true":
+        lua(f"NS.dungeon(P.porId['{k}'],P.porId['{k}'].ordem[{n}],true) for i=1,28 do V.pn.m.corpo.scr.OnUpdate(V.pn.m.corpo,.1) end"); tela(f"d2-{k}")
+    else: print("sem", k, lua("local o={} for _,d in ipairs(NS.dg) do o[#o+1]=d.id end return table.concat(o,' ')"))
+# 3. loot, quests (com as de antes abertas) e como chegar
+lua("NS.dungeon(P.porId['utgarde-keep']) CLICA('Loot') rodar(.2)"); tela("d3-loot")
+lua("""NS.dungeon(P.porId['wailing-caverns']) QFEITAS={} CLICA('Quests') rodar(.2) local qs=P.quests(V.d) QFEITAS[qs[1].id]=true QLOG={{qs[2].nome,10,qs[2].id}} evento('QUEST_QUERY_COMPLETE') evento('QUEST_LOG_UPDATE')
+assert(P.estado(qs[1])==1 and P.estado(qs[2])==2) for _,x in ipairs(V.quests.dados) do if #x.q.antes>0 then V.qa=x.q.id end end evento('QUEST_LOG_UPDATE')"""); tela("d4-quests")
+lua("MAPAEU='Barrens' EUX,EUY=.55,.42 CLICA('Como chegar') rodar(.3)"); tela("d5-ir")
+# 4. ordenar todas as tabelas
+lua("for _,l in ipairs({V.lista,V.loot,V.quests}) do for _,b in ipairs(l.cb) do b.scr.OnClick(b) b.scr.OnClick(b) b.scr.OnClick(b) end end")
+# 5. dentro da dungeon: M abre o nosso, botão leva ao do jogo e volta; fora, M é do jogo
+lua("""NS.J:Hide() assert(not TECLAS.M) INSTANCIA={'Utgarde Keep','party'} evento('PLAYER_ENTERING_WORLD') assert(P.dentro and P.dentro.id=='utgarde-keep' and TECLAS.M=='dgfneerTeclaMapa')
+EUX,EUY,EUN=.5,.6,1 dgfneerTeclaMapa.scr.OnClick(dgfneerTeclaMapa) assert(dgfneerMapa:IsShown()) for i=1,30 do dgfneerMapa.scr=dgfneerMapa.scr end rodar(3)"""); tela("d6-tecla-m")
+lua("""CLICA('Mapa do jogo') assert(not dgfneerMapa:IsShown() and not TECLAS.M and not NS.db.cfg.mapaJogo) WorldMapFrame:Show() assert(WorldMapFrame:IsShown() and not TECLAS.M) CLICA('Mapa dgfneer') assert(not WorldMapFrame:IsShown() and dgfneerMapa:IsShown() and TECLAS.M)
+local b=P.dentro.ordem[1] evento('COMBAT_LOG_EVENT_UNFILTERED',0,'UNIT_DIED','0x0','',0,string.format('0xF130%06X000001',b.c[1]),b.n,0) assert(P.morto(b) and P.proximo(P.dentro)==P.dentro.ordem[2])
+dgfneerTeclaMapa.scr.OnClick(dgfneerTeclaMapa) assert(not dgfneerMapa:IsShown())
+local c=InCombatLockdown InCombatLockdown=function() return true end INSTANCIA={'Kalimdor','none'} evento('ZONE_CHANGED_NEW_AREA') assert(TECLAS.M) InCombatLockdown=c evento('PLAYER_REGEN_ENABLED') assert(not TECLAS.M and not P.dentro)
+INSTANCIA={'Scarlet Monastery','party'} evento('PLAYER_ENTERING_WORLD') dgfneerTeclaMapa.scr.OnClick(dgfneerTeclaMapa) rodar(1)"""); tela("d7-alas")
+print("ala:", lua("return P.dentro.id"))
+
+# 5b. regras da visita: raros não travam, dupla só com os dois, visita nova zera, reset do grupo zera, quest entregue na hora
+print(lua("""dgfneerMapa:Hide() INSTANCIA={'Kalimdor','none'} evento('ZONE_CHANGED_NEW_AREA')
+local function entra(n,dif) INSTANCIA={'Kalimdor','none'} evento('ZONE_CHANGED_NEW_AREA') INSTANCIA={n,'party',dif} evento('PLAYER_ENTERING_WORLD') end
+local function mata(c) evento('COMBAT_LOG_EVENT_UNFILTERED',0,'UNIT_DIED','0x0','',0,string.format('0xF130%06X000001',c),'x',0) end
+local function boss(id,n) for _,b in ipairs(P.porId[id].b) do if b.n:find(n,1,true) then return b end end error(n) end
+entra('The Nexus',1) assert(P.proximo(P.dentro).n:find('Telestra'))
+entra('Deadmines',1) mata(644) assert(P.proximo(P.dentro).n:find('Sneed')) mata(642) assert(not P.morto(boss('deadmines','Sneed'))) mata(643) assert(P.morto(boss('deadmines','Sneed')) and P.proximo(P.dentro).n=='Gilnid')
+entra('Utgarde Keep',1) P.zera(P.dentro) local b=boss('utgarde-keep','Skarvald') mata(24200) assert(not P.morto(b)) mata(24201) assert(P.morto(b)) mata(23954) assert(not P.morto(boss('utgarde-keep','Ingvar')))
+mata(23980) assert(P.morto(boss('utgarde-keep','Ingvar')) and not P.proximo(P.dentro)) entra('Utgarde Keep',1) assert(P.proximo(P.dentro).num==1,'visita nova')
+mata(23953) evento('CHAT_MSG_SYSTEM','Utgarde Keep has been reset.') assert(not P.morto(boss('utgarde-keep','Keleseth')),'reset')
+mata(23953) entra('Utgarde Keep',2) assert(not P.morto(boss('utgarde-keep','Keleseth')),'dificuldade')
+for _,d in ipairs(NS.dg) do for k=1,d.nrota do assert(d.ordem[k].num==k and not d.ordem[k].f) end assert(d.nrota>0,d.id) end
+local q=P.quests(P.porId['wailing-caverns'])[1] return 'visita ok'"""))
+# 6. três partes separadas: só a Auction House tem menu ao lado; cada uma lembra a última tela
+lua("""dgfneerMapa:Hide() NS.abrir('vender') assert(TEM('Meu ouro') and ACHA('Meus bids') and ACHA('Dungeons') and ACHA('Personagem')) CLICA('Dungeons') assert(not TEM('Meu ouro') and not ACHA('Meus bids') and NS.aberta=='dungeons') CLICA('Auction House') assert(NS.aberta=='vender')""")
+tela("d8-vender"); lua("CLICA('Personagem') rodar(.5)"); tela("d9-personagem"); lua("NS.abrir('opcoes')"); tela("d10-opcoes")
+lua("CLICA('Dungeons e grupo') assert(TEM('Mapa do dgfneer nas dungeons'))")
+lua("NS.abrir('dungeons') AuctionFrame:Show() evento('AUCTION_HOUSE_SHOW') rodar(1) assert(NS.aberta=='vender','a AH abre na parte dela')")

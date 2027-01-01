@@ -26,11 +26,11 @@ def clica(tx): return lua(f"for i=#TODOS,1,-1 do local f=TODOS[i] if f.tipo=='Bu
 for dentro in (False, True):  # longe do leiloeiro e com a AH aberta, sem escanear
     if dentro: lua("AuctionFrame:Show() evento('AUCTION_HOUSE_SHOW') rodar(1)")
     onde = "com a AH aberta" if dentro else "longe da AH"
-    for id in ("ah", "vender", "meus", "bids", "giro", "oport", "comprar", "oficina", "listas", "scan", "perfil", "opcoes"):
+    for id in ("ah", "vender", "meus", "bids", "giro", "oport", "comprar", "oficina", "listas", "scan", "perfil", "opcoes", "dungeons"):
         m, s = aba(id)
         pede = [x for x in ("Escaneie a AH", "Ainda sem preços", "Falta a pasta", "Ainda juntando") if x in s]
         if id == "comprar": pede = [x for x in pede if x != "Escaneie a AH"]
-        confere(not pede and len(s) > 40 and "preços que vieram no addon" in s.lower(), f"{onde}, aba {id}: {m} linhas" + (f", MAS PEDE: {pede}" if pede else ""))
+        confere(not pede and len(s) > 40 and (id in ("perfil", "opcoes", "dungeons") or "preços que vieram no addon" in s.lower()), f"{onde}, aba {id}: {m} linhas" + (f", MAS PEDE: {pede}" if pede else ""))
         if id in ("giro", "oficina", "scan", "comprar"): confere(m > 0, f"{onde}, aba {id} tem conteúdo")
     q4 = lua("local o=NS.oportunidades() return #o.vende..' '..#o.armas..' '..#o.caro..' '..#NS.criar()").split()
     for nome, v in zip(("Vende sempre", "Armas e armaduras", "Vender caro", "Criar e vender"), q4): confere(int(v) > 0, f"{onde}, Oportunidades, {nome}: {v}")

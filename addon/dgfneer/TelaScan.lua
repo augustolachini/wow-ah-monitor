@@ -3,12 +3,13 @@ local _, D = ...
 local TR = D.L
 local T, K, H = D.T, D.T.cor, D.T.hex
 local aj
-local tx, ba, fu, b1, b2, b3, b4, lista, W
+local tx, ba, fu, b1, b2, b3, b4, lista, W, largura
 
 local function pinta()
+  largura(D.extra())
   -- só dá para saber do ajudante pelo que ele gravou antes da tela carregar
   local viu = D.ajuda and time() - D.ajuda < 9000
-  aj:SetText(viu and H.bom .. TR"O \"Jogar com dgfneer\" estava aberto. Pode clicar.|r" or TR"Precisa do \"Jogar com dgfneer\" aberto antes.")
+  aj:SetText(viu and H.bom .. TR"O \"Jogar com dgfneer\" estava aberto. Pode clicar.|r" or TR"Antes, abra o programa \"Jogar com dgfneer\", na pasta do addon.")
   local s = D.scan; local on = s.est ~= "parado"
   tx:SetText(s.txt or (D.naAH and TR"Pronto para escanear." or TR"Abra a Auction House para escanear."))
   ba:SetWidth(math.max(1, W * math.min(1, s.prog or 0))); if (s.prog or 0) > 0 then ba:Show() else ba:Hide() end
@@ -39,13 +40,18 @@ D.tela("scan", TR"Atualizar preços", TR"Atualizar preços", function(f)
   b3 = T.botao(a, 96, 38, TR"Pausar", function() D.scan.parar() end); b3:SetPoint("LEFT", b1, "RIGHT", 8, 0)
   b2 = T.botao(a, 136, 38, TR"Começar de novo", function() D.scan.iniciar(true) end); b2:SetPoint("LEFT", b1, "RIGHT", 8, 0)
   local s = T.quadro(f, SW, A, K.sup, K.linha, 12); s:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
-  local st = T.texto(s, 12.5, K.mudo); st:SetPoint("TOPLEFT", s, "TOPLEFT", 14, -17); st:SetText(TR"Ou pelo site")
+  local st = T.texto(s, 12.5, K.mudo); st:SetPoint("TOPLEFT", s, "TOPLEFT", 14, -17); st:SetText(TR"Extra: pelo site")
   local se = T.texto(s, 11, K.mudo2, "LEFT", SW - 28); se:SetPoint("TOPLEFT", s, "TOPLEFT", 14, -44); se:SetText(TR"Traz em segundos os preços de um scan já pronto. A tela do jogo recarrega.")
   aj = T.texto(s, 11, K.mudo2, "LEFT", SW - 28); aj:SetPoint("TOPLEFT", s, "TOPLEFT", 14, -104)
   b4 = T.botao(s, SW - 28, 26, TR"Atualizar pelo site", function() D.scan.pelosite() end); b4:SetPoint("BOTTOMLEFT", s, "BOTTOMLEFT", 14, 14)
   W = W - 4
+  -- sem o extra, escanear ocupa a tela toda
+  function largura(extra)
+    local q = extra and cw or f.w; W = q - 40
+    a:SetWidth(q); fu:SetWidth(W + 4); ae:SetWidth(W + 4); tx:SetWidth(W + 4); if extra then s:Show() else s:Hide() end
+  end
   local g = T.quadro(f, f.w, f.a - A - 12, K.sup, K.linha, 12); g:SetPoint("TOPLEFT", f, "TOPLEFT", 0, -A - 12)
-  local t = T.texto(g, 11, K.mudo2); t:SetPoint("TOPLEFT", g, "TOPLEFT", 16, -11); t:SetText(TR"Teus 3 últimos scans e o do site ou do addon. Tudo é salvo sozinho.")
+  local t = T.texto(g, 11, K.mudo2); t:SetPoint("TOPLEFT", g, "TOPLEFT", 16, -11); t:SetText(TR"Teus 3 últimos scans e o que veio pronto. Tudo é salvo sozinho.")
   lista = T.lista(g, f.w - 20, f.a - A - 12 - 57, function() return 38 end, function(r)
     r.n = T.texto(r, 13); r.n:SetPoint("LEFT", r, "LEFT", 8, 0); r.s = T.texto(r, 12, K.mudo, "RIGHT"); r.s:SetPoint("RIGHT", r, "RIGHT", -10, 0)
     r.q = T.texto(r, 12, K.mudo, "RIGHT"); r.q:SetPoint("RIGHT", r, "LEFT", f.w - 190, 0)

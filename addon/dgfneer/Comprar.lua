@@ -350,7 +350,7 @@ function montarCorpo()
     -- o item aberto deixou de compensar: fica à vista, avisado, até escolher outro
     if falta then o[#o + 1] = { id = sel.id, nome = sel.nome, p = (D.menorAgora(sel.id)), un = linhas and linhas[#linhas] and linhas[#linhas].ac or 0, base = sel.x.base, v = sel.x.v or 0, rev = true } end
     cols(true); lista:Dados(o, true); tit:SetText(n .. (n == 1 and TR" item compensa" or TR" itens compensam"))
-    lista.vazio:SetText(not D.scan.ultimo() and TR"Escaneie a AH ou atualize pelo site para ver as oportunidades." or TR"Nada compensa com estes ajustes agora.")
+    lista.vazio:SetText(not D.scan.ultimo() and TR"Escaneie a AH para ver as oportunidades." or TR"Nada compensa com estes ajustes agora.")
   end
   local function filtra(t)
     cols(); local r = achar(t); lista:Dados(r)

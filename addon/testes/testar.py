@@ -85,7 +85,7 @@ def tela(nome):
         elif t == "Texture":
             st = f"left:{x:.2f}px;top:{y:.2f}px;width:{w:.2f}px;height:{h:.2f}px;z-index:{int(z)};"
             m = re.search(r"img\\(\w+)\.tga", tex)
-            if m and m[1].startswith("goblin"): st += f"background:url({IMG[m[1]]}) center/100% 100%"
+            if m and m[1].startswith(("goblin", "cor_")): st += f"background:url({IMG[m[1]]}) center/100% 100%"
             elif m:
                 u = list(map(float, uv.split(","))) if uv else [0, 1, 0, 1]; sw, sh = w / (u[1] - u[0]), h / (u[3] - u[2])
                 st += f"background:{cor};-webkit-mask:url({IMG[m[1]]}) {-u[0]*sw:.2f}px {-u[2]*sh:.2f}px/{sw:.2f}px {sh:.2f}px no-repeat"

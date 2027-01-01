@@ -61,7 +61,19 @@ bw.acao = true; bw.dica = TR"Abre a tela para escanear a AH."
 
 -- D.tela("id", "Nome no menu", "Título", montar(f), mostrar(f)): cada tela é criada na primeira vez que abre
 -- ordem do menu: os quatro de todo dia em destaque; embaixo do risco, o resto. 
-local MENU = { ah = 1, vender = 2, meus = 3, bids = 4, giro = 5, oport = 6, comprar = 7, oficina = 8, listas = 9, scan = 10, perfil = 11, opcoes = 12 }
+local MENU = { ah = 1, vender = 2, meus = 3, bids = 4, giro = 5, oport = 6, comprar = 7, oficina = 8, listas = 9, scan = 10 }
+-- o dgfneer tem três partes, escolhidas no alto. Só a da Auction House tem menu ao lado; as outras usam a janela inteira
+local PARTES = { { "ah", "Auction House", "ic_ah", 132 }, { "dungeons", "Dungeons", "ic_dungeons", 112 }, { "perfil", TR"Personagem", "ic_perfil", 116 } }
+local SEC, ultima, pts = { dungeons = "dungeons", perfil = "perfil", opcoes = "opcoes" }, {}, {}
+function D.parte(id) return SEC[id or D.aberta or "ah"] or "ah" end
+do local x = 306
+  for _, p in ipairs(PARTES) do
+    local b = T.botao(faixa, p[4], 32, p[2], function() D.abrir(ultima[p[1]] or p[1]) end); b:SetPoint("LEFT", faixa, "LEFT", x, 0); x = x + p[4] + 6; pts[p[1]] = b
+    b.ic = T.img(b, p[3], 17); b.ic:SetPoint("CENTER", b, "LEFT", 17, 0); b.t:ClearAllPoints(); b.t:SetPoint("LEFT", b, "LEFT", 30, 0); T.muda(function() b.t:SetFont(T.TITULO, 11); b.t:SetPoint("LEFT", b, "LEFT", 30, T.meio(32, true)) end)
+    b.dica = p[1] == "ah" and TR"Comprar, vender, oportunidades e preços." or p[1] == "dungeons" and TR"Mapa com o caminho, bosses, loot e quests." or TR"O teu personagem e o código para o site."; b:Liga(false)
+  end
+  local e = T.botao(faixa, 30, 32, "", function() D.abrir("opcoes") end); e:SetPoint("LEFT", faixa, "LEFT", x, 0); e.ic = T.img(e, "ic_opcoes", 17); e.ic:SetPoint("CENTER", e, "CENTER", 0, 0); e.dica = TR"Opções"; pts.opcoes = e; e:Liga(false)
+end
 local div = T.risco(lado, K.linha2); div:SetHeight(1); div:SetPoint("TOPLEFT", lado, "TOPLEFT", 4, -190); div:SetPoint("TOPRIGHT", lado, "TOPRIGHT", -4, -190)
 function D.tela(id, menu, tit, montar, mostrar)
   local t = { id = id, menu = menu, tit = tit, montar = montar, mostrar = mostrar }
@@ -82,7 +94,8 @@ function D.conta(id, n) if bts[id] then bts[id].n:SetText(n or "") end end
 function D.cabeca()
   ct2:SetText(D.din(ouro()))
   local a = D.telas[D.aberta or "ah"]
-  sobre:SetText((a and D.L(a.tit) .. "  ·  " or "") .. (D.reino or ""):gsub("%-", " · "))
+  sobre:SetText(((D.reino or ""):gsub("%-", " · ")))
+  if a and a.frase and D.parte() ~= "ah" and D.scan.est == "parado" then return fonte:SetText(a.frase()) end
   local u, t = D.scan.ultimo(), ""
   t = u and (u.pronto and TR"Preços que vieram no addon: há " or u.site and TR"Preços do site: há " or TR"Preços do teu scan: há ") .. D.quando(u.t):gsub(TR"^agora$", TR"instantes") or D.semDados and T.hex.ruim .. TR"Falta a pasta dgfneer_historico em Interface/AddOns, ou ela está desligada na lista de AddOns|r" or TR"Ainda sem preços: clique em Atualizar preços"
   bw:Liga(not u or time() - u.t > 6 * 3600)
@@ -95,9 +108,12 @@ end
 function D.abrir(id)
   local t = D.telas[id]
   if id == "comprar" and D.aberta ~= id then D.volta = D.aberta end
+  local sec = D.parte(id); local largo = sec ~= "ah"; ultima[sec] = id
+  for k, b in pairs(pts) do b:Liga(k == sec) end
+  if largo then lado:Hide(); cart:Hide(); orig:Hide() else lado:Show(); cart:Show(); orig:Show() end
   if not t.f then
-    t.f = CreateFrame("Frame", nil, J); t.f:SetPoint("TOPLEFT", J, "TOPLEFT", LADO, -88); t.f:SetPoint("BOTTOMRIGHT", J, "BOTTOMRIGHT", -14, 14)
-    t.f.w, t.f.a = W - LADO - 14, A - 88 - 14
+    t.f = CreateFrame("Frame", nil, J); t.f:SetPoint("TOPLEFT", J, "TOPLEFT", largo and 14 or LADO, -88); t.f:SetPoint("BOTTOMRIGHT", J, "BOTTOMRIGHT", -14, 14)
+    t.f.w, t.f.a = W - (largo and 14 or LADO) - 14, A - 88 - 14
     t.montar(t.f)
   end
   for k, x in pairs(D.telas) do if x.f then if k == id then x.f:Show() else x.f:Hide() end end; if bts[k] then bts[k]:Liga(k == id) end end
@@ -117,6 +133,7 @@ D.quer("pronto", function()
   ct1:SetText(D.L(ct1:GetText()))
   for _, b in ipairs({ orig, bw }) do b:Texto(D.L(b.t:GetText())) end
   for id, b in pairs(bts) do b:Texto(D.L(D.telas[id].menu)) end
+  for _, b in pairs(pts) do b:Texto(D.L(b.t:GetText())) end
 end)
 
 -- com o dgfneer aberto, a janela original some (fechar de verdade encerraria a conversa com o leiloeiro)
@@ -169,10 +186,10 @@ local aba
 D.quer("ah", function(aberta)
   if not aberta then J:Hide(); original(true); return end
   if not aba and AuctionFrame then
-    aba = T.botao(AuctionFrame, 86, 24, "dgfneer", function() D.abrir(D.aberta or "ah") end, "cheio")
+    aba = T.botao(AuctionFrame, 86, 24, "dgfneer", function() D.abrir(ultima.ah or "ah") end, "cheio")
     aba:SetPoint("TOPRIGHT", AuctionFrame, "TOPRIGHT", -40, -13); aba:SetFrameLevel(AuctionFrame:GetFrameLevel() + 20)
   end
-  if D.db.cfg.abrir then D.abrir(D.aberta or "ah") end
+  if D.db.cfg.abrir then D.abrir(ultima.ah or "ah") end
   if J:IsShown() then original(false); D.encaixa() end
 end)
 -- Esc fecha a janela quando a AH não está aberta

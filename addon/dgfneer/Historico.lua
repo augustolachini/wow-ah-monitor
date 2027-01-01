@@ -40,7 +40,7 @@ local function pontos(id)
 end
 D.pontos = pontos
 
-local PER = { { TR"Tudo", 0 }, { TR"1 ano", 365 }, { TR"90 dias", 90 }, { TR"30 dias", 30 }, { TR"7 dias", 7 } }
+local PER = { { "Tudo", 0 }, { "1 ano", 365 }, { "90 dias", 90 }, { "30 dias", 30 }, { "7 dias", 7 } }
 local EIXO, PASSO, ALTO, BARRA = 46, 2, 138, 26
 local function curto(c) -- preço em pouco espaço, para o eixo
   local G, S, C = unpack(D.moeda)
@@ -53,7 +53,7 @@ local function grafico(pai, w)
   local G = CreateFrame("Frame", nil, pai); G:SetWidth(w); G:SetHeight(248)
   local bt, tudo, vis = {}, {}, {}
   local larg = (w - 5 * 4) / 6
-  local res = T.texto(G, 11.5, K.mudo, "LEFT"); res:SetPoint("TOPLEFT", G, "TOPLEFT", 2, -27)
+  local res = T.texto(G, 11.5, K.mudo, "LEFT"); res:SetPoint("TOPLEFT", G, "TOPLEFT", 0, -24)
   local P = CreateFrame("Frame", nil, G); P:SetWidth(w - EIXO); P:SetHeight(ALTO + BARRA + 6); P:SetPoint("TOPLEFT", G, "TOPLEFT", EIXO, -46); P:EnableMouse(true)
   local W = w - EIXO; local N = math.floor(W / PASSO)
   local eixo, traco = {}, {}
@@ -165,7 +165,7 @@ local function grafico(pai, w)
   P:SetScript("OnUpdate", function() if P.dentro then G.noX((GetCursorPosition()) / P:GetEffectiveScale() - P:GetLeft()) end end)
   -- períodos e, por último, a lista dia a dia no lugar do gráfico
   for i = 1, 6 do
-    bt[i] = T.botao(pai, larg, 20, i == 6 and TR"Dia a dia" or PER[i][1], function() D.db.cfg.graf = i; G.em = nil; G.troca() end); bt[i]:SetPoint("TOPLEFT", G, "TOPLEFT", (i - 1) * (larg + 4), 0)
+    bt[i] = T.botao(pai, larg, 20, i == 6 and TR"Dia a dia" or TR(PER[i][1]), function() D.db.cfg.graf = i; G.em = nil; G.troca() end); bt[i]:SetPoint("TOPLEFT", G, "TOPLEFT", (i - 1) * (larg + 4), 0)
   end
   function G.troca()
     local k = D.db.cfg.graf or 3
@@ -197,7 +197,7 @@ local function listaDias(pai, w, a)
       r.d:SetText((g == 1 and H.bom or g == 3 and H.ruim or H.mudo) .. string.format("%+d%%", math.floor((d.p / base - 1) * 100 + .5)) .. "|r") end
     r.v:SetTexture(c[1], c[2], c[3], 1); r.v:SetWidth(math.max(2, (w - 62 - 200) * math.min(1, d.p / maior))); r.v:Show()
   end)
-  F.vazio:SetText(TR"Ainda sem histórico deste item. Cada scan ou atualização pelo site guarda um dia.")
+  F.vazio:SetText(TR"Ainda sem histórico deste item. Cada scan guarda um dia.")
   F:Titulos("hist", { { TR"Dia", function(d) return d.post and d.post.t / 86400 or d.dia end, -1, 8, "LEFT" }, { TR"Preço", function(d) if d.post then return d.post.b > 0 and d.post.b / d.post.q or nil end; return d.p end, 1, w - 118, "RIGHT" },
     { "%", function(d) return base and d.p and d.p / base or nil end, 1, w - 72, "RIGHT", TR"Quanto está acima ou abaixo do normal." }, { TR"Un.", function(d) if d.post then return d.post.q * d.post.n end; return d.q end, -1, w - 14, "RIGHT" } })
   function F:Item(id, b, pts)

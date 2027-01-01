@@ -4,7 +4,8 @@ lua("local r={} for _,a in ipairs(ANUN) do local n=a[2] if n:find('Saronite') or
 lua("UPV={0} debug.sethook(function() local i=debug.getinfo(2,'uS') if i.nups>UPV[1] then UPV={i.nups,i.short_src..':'..i.linedefined} end end,'c')")
 lua("""function ACHA(t,w) for i=#TODOS,1,-1 do local f=TODOS[i] if f.tipo=='Button' and f.t and f.t.txt:gsub('|c%x%x%x%x%x%x%x%x',''):gsub('|r','')==t and f:IsVisible() and (not w or f.w==w) then return f end end end
 function CLICA(t,w) local b=ACHA(t,w) assert(b,'sem botão '..t) assert(b.ligado,'desligado '..t) b.scr.OnClick(b) return b end
-function CAMPO(d,v) for i=#TODOS,1,-1 do local f=TODOS[i] if f.tipo=='EditBox' and f.d and f.d.txt==d and f:IsVisible() then if v then f.txt=v f.scr.OnTextChanged(f,true) end return f end end error('sem campo '..d) end
+function DINHEIRO(n,v) for i=#TODOS,1,-1 do local f=TODOS[i] if f.din==n and f:IsVisible() then if v then local c=v~='' and NS.lerDin(v) for k,e in ipairs(f.cs) do e.txt=c and string.format('%d',k==1 and c//10000 or k==2 and c//100%100 or c%100) or '' end f.cs[1].scr.OnTextChanged(f.cs[1],true) end return {txt=f.e:GetText()} end end error('sem dinheiro '..n) end
+function CAMPO(d,v) if d=='vazio = só bid' then return DINHEIRO('buyout',v) elseif d=='6g 50s' then return DINHEIRO('bid',v) end for i=#TODOS,1,-1 do local f=TODOS[i] if f.tipo=='EditBox' and f.d and f.d.txt==d and f:IsVisible() then if v then f.txt=v f.scr.OnTextChanged(f,true) end return f end end error('sem campo '..d) end
 function LINHA(p) for _,f in ipairs(TODOS) do if f.tipo=='Button' and f.dado and f:IsVisible() and p(f.dado) then return f end end error('sem linha') end
 AuctionFrame:Show() evento('AUCTION_HOUSE_SHOW') rodar(1)""")
 ult = lambda: re.sub(r"\|c\w{8}|\|r", "", lua("return LOG[#LOG]"))

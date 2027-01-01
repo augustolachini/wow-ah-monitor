@@ -11,13 +11,16 @@ local RET_ARMA = .25 -- arma e armadura demoram: só com mais folga
 
 -- armas e armaduras: raridade, item level e lugar. O jogo só sabe do que já viu; a tabela cobre o resto
 local eq
-function D.equip(id)
-  local r = D.raiz(id); local _, _, q, il, _, _, _, _, lugar = GetItemInfo(r)
+function D.equipe(r) -- só a tabela: raridade, item level, lugar (robe conta como peito) e tipo em uma letra
   if not eq then
-    eq = {}; for l, s in pairs(D.equipes) do for i, a, b in s:gmatch("(%d+),(%d+),(%d+)") do eq[tonumber(i)] = { tonumber(a), tonumber(b), l } end end
+    eq = {}; for l, s in pairs(D.equipes) do for i, a, b, t in s:gmatch("(%d+),(%d+),(%d+)(%a?)") do eq[tonumber(i)] = { tonumber(a), tonumber(b), l, t } end end
   end
   local x = eq[r]
-  if x then return x[1], x[2], x[3] end
+  if x then return x[1], x[2], x[3] == "INVTYPE_ROBE" and "INVTYPE_CHEST" or x[3], x[4] end
+end
+function D.equip(id)
+  local r = D.raiz(id); local _, _, q, il, _, _, _, _, lugar = GetItemInfo(r)
+  if D.equipe(r) then local x = eq[r]; return x[1], x[2], x[3] end
   if q and lugar and D.equipes[lugar] then return q, il, lugar end
 end
 
@@ -310,7 +313,7 @@ function pinta()
     or modo == "armas" and TR"Armas e armaduras com alguém vendendo bem abaixo do normal. Compre e revenda."
     or modo == "criar" and (c.tem and TR"Com as profissões deste personagem: compre o material, crie e venda." .. (c.enc and "" or TR" Desencantar aparece para quem tem Enchanting.") or TR"Este personagem não tem profissão que cria itens.")
     or TR"O menor preço está 1,5x o normal ou mais. Se tu tem o item, é hora de anunciar.")
-  lista.vazio:SetText(not D.scan.ultimo() and TR"Escaneie a AH ou atualize pelo site para ver as oportunidades." or filtrando() and TR"Nada passa nestes filtros agora. Clique no filtro aceso para desligar." or D.db.cfg.cabe and modo ~= "caro" and TR"Nada que caiba no teu ouro agora." or D.base.t == 0 and TR"Ainda juntando histórico: as oportunidades aparecem depois de 3 dias diferentes com scan ou preços do site." or TR"Nada aqui com os preços de agora.")
+  lista.vazio:SetText(not D.scan.ultimo() and TR"Escaneie a AH para ver as oportunidades." or filtrando() and TR"Nada passa nestes filtros agora. Clique no filtro aceso para desligar." or D.db.cfg.cabe and modo ~= "caro" and TR"Nada que caiba no teu ouro agora." or D.base.t == 0 and TR"Ainda juntando histórico: as oportunidades aparecem depois de 3 dias diferentes com scan ou preços do site." or TR"Nada aqui com os preços de agora.")
   if lista.qual ~= modo then lista.qual = modo; lista:Titulos(nil, lista[modo == "caro" and "tc" or modo == "criar" and "tk" or "tv"], nil, { modo == "caro" and 2 or 3, -1 }) end
   local velho, vf = sel, faixa; sel, faixa = nil, nil
   if velho and velho.fora then local z = {}; for k, x in ipairs(d) do z[k] = x end; z[#z + 1] = velho; d = z end -- fica à vista até escolher outro

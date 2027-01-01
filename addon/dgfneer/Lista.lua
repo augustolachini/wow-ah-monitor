@@ -147,6 +147,8 @@ local function lerBusca(t)
   return r
 end
 local function serve(a, f)
+  -- nível conferido aqui também: o servidor pode ignorar o "até" e itens sem nível
+  if f.de and (a.nivel or 0) < f.de or f.ate and (a.nivel or 0) > f.ate then return false end
   if f.exato and a.nome:lower() ~= f.exato then return false end
   if f.ilmin then
     local il = select(4, GetItemInfo(a.link))
@@ -156,7 +158,10 @@ local function serve(a, f)
 end
 local function filtro() -- foto dos filtros da busca, para voltar à mesma página na hora de comprar
   local b = lerBusca(campo.e:GetText())
-  return { nome = b.nome, exato = b.exato, ilmin = b.ilmin, ilmax = b.ilmax, min = tonumber(nmin.e:GetText()), max = tonumber(nmax.e:GetText()), classe = F.classe, sub = F.sub, inv = F.inv, qual = F.qual, uso = F.uso }
+  local function n(c) local v = tonumber(c.e:GetText()); return v and v > 0 and v or nil end
+  local de, ate = n(nmin), n(nmax); if de and ate and de > ate then de, ate = ate, de end -- escritos ao contrário
+  -- para o servidor: só com o "até" ele não filtra nada, então vai também o nível 1
+  return { nome = b.nome, exato = b.exato, ilmin = b.ilmin, ilmax = b.ilmax, de = de, ate = ate, min = de or ate and 1, max = ate, classe = F.classe, sub = F.sub, inv = F.inv, qual = F.qual, uso = F.uso }
 end
 local atual
 local function pede(limite)
@@ -199,7 +204,8 @@ end
 function vis.zera() vis.rev, juntar, F.barato, ordem, desce = nil, false, false, "rel", false; vis.filtros() end
 local function pesquisar()
   if menu then menu:Hide() end
-  campo.e:ClearFocus(); nmin.e:ClearFocus(); nmax.e:ClearFocus()
+  if not vis.digitando then campo.e:ClearFocus(); nmin.e:ClearFocus(); nmax.e:ClearFocus() end
+  vis.quando = nil
   D.C.cancelar("lista")
   vis.zera(); res, total, pag, marcada, aviso, vis.pl = {}, 0, 0, nil, nil, nil
   barra.espera, barra.pronto, barra.aviso, barra.compra = nil, nil, nil, nil
@@ -357,7 +363,7 @@ function vis.troca(det)
   else vis.novo = est ~= "vazio"; vis.itens() end
 end
 
-D.tela("ah", "Auction House", "Auction House", function(f)
+D.tela("ah", TR"Comprar", "Auction House", function(f)
   local W, LW = f.w, 128
   -- saiu da tela (outro menu ou janela fechada): desliga os três filtros, para na volta a pesquisa estar toda à vista
   f:SetScript("OnHide", function()
@@ -369,6 +375,17 @@ D.tela("ah", "Auction House", "Auction House", function(f)
   campo = T.campo(f, 150, 28, TR"Nome do item", pesquisar); poe(campo, 150)
   nmin = T.campo(f, 44, 28, TR"Nív.", pesquisar); poe(nmin, 44, 3)
   nmax = T.campo(f, 44, 28, TR"até", pesquisar); poe(nmax, 44)
+  -- mudou o nível com uma pesquisa na tela: refaz sozinha, um segundo depois da última tecla
+  for _, c in ipairs({ nmin, nmax }) do
+    c.e:SetNumeric(true); c.e:SetMaxLetters(2); c.e.explica = TR"Nível que o personagem precisa ter para usar o item. Dá para preencher só um dos dois. Para item level, escreva i200 ou i200-213 no nome."
+    c.e.muda = function(_, pessoa) if pessoa and est ~= "vazio" then vis.quando = GetTime() + 1 end end
+  end
+  CreateFrame("Frame", nil, f):SetScript("OnUpdate", function()
+    if not vis.quando or GetTime() < vis.quando then return end
+    vis.quando = nil
+    if est == "vazio" or not D.naAH or barra.espera or barra.compra or D.scan.est ~= "parado" then return end
+    vis.digitando = true; pesquisar(); vis.digitando = nil
+  end)
   bq = T.botao(f, 84, 28, TR"Raridade", function() if menu:IsShown() then menu:Hide() else menu:Show() end end); poe(bq, 84)
   bu = T.botao(f, 88, 28, TR"Que eu uso", function() F.uso = not F.uso; pintaFiltros(); if est ~= "vazio" then pesquisar() end end); poe(bu, 88)
   bu.dica = TR"Só o que teu personagem consegue usar."
@@ -438,6 +455,8 @@ D.tela("ah", "Auction House", "Auction House", function(f)
   local TW = DW - 20
   -- uma linha fina por anúncio: borda direita de cada coluna
   local XN = { nivel = TW - 400, dono = TW - 324, tempo = TW - 280, lance = TW - 226, compra = TW - 168, normal = TW - 110, rel = TW - 71, total = TW - 10 }
+  -- com a coluna do nível o nome aperta: "of the Bear" vira "(Bear)", senão some justo o que diferencia
+  local function curto(n) return vis.nivel and #n > 21 and n:gsub(" of the (.+)$", " (%1)"):gsub(" of (%u.+)$", " (%1)") or n end
   local NW = TW - 400 - 22 - 24 -- sem item com nível na lista, o nome ocupa a coluna do nível
   -- dois grupos com nome em cima: o que é de cada unidade e o que é da pilha inteira
   for _, g in ipairs({ { TR"Preço de cada unidade", TW - 276, TW - 68, K.acentof }, { TR"Pilha toda", TW - 64, TW, K.s3 } }) do
@@ -468,7 +487,7 @@ D.tela("ah", "Auction House", "Auction House", function(f)
       return
     end
     if a.giro then r:Fundo(K.compra) end
-    r.ic:SetTexture(D.icone(a.id)); r.n:SetText((a.iguais > 1 and H.kpi .. a.iguais .. "x|r " or "") .. (a.meu and H.roxo .. TR"teu|r " or a.lider and H.bom .. TR"teu bid|r " or "") .. (a.q > 1 and "[" .. a.q .. "] " or "") .. cor(a.quali) .. a.nome .. "|r")
+    r.ic:SetTexture(D.icone(a.id)); r.n:SetText((a.iguais > 1 and H.kpi .. a.iguais .. "x|r " or "") .. (a.meu and H.roxo .. TR"teu|r " or a.lider and H.bom .. TR"teu bid|r " or "") .. (a.q > 1 and "[" .. a.q .. "] " or "") .. cor(a.quali) .. curto(a.nome) .. "|r")
     r.n:SetWidth(vis.nivel and NW or NW + 26); r.a.dono:SetText(a.varios and TR"vários" or a.dono or "")
     r.a.nivel:SetText((a.nivel or 0) > 1 and a.nivel or ""); r.a.tempo:SetText(CURTO[a.tempo or 0] or "")
     r.a.lance:SetText(a.l > 0 and D.din(a.l / a.q) or "-"); r.a.compra:SetText(a.u and D.din(a.u) or "-")

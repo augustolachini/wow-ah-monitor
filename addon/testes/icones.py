@@ -17,6 +17,7 @@ IC = {  # caixa de 24 por 24
  "ic_perfil": '<circle cx="12" cy="8" r="4.200"/><path d="M4 21C4 16 8 14.500 12 14.500C16 14.500 20 16 20 21"/>',
  "ic_oficina": '<path d="M3 5H15C15 8 18 9 21 9C20 12 17 13 14.500 13V16L17 20H7L9.500 16V13C6 13 4 10 3 5Z"/>',
  "ic_giro": '<circle cx="8.500" cy="14.500" r="6"/><path d="M8.500 11.500V17.500M18 14V4M14.500 7.500L18 4L21.500 7.500"/>',
+ "ic_dungeons": '<path d="M3 6L9 3.500L15 6L21 3.500V18L15 20.500L9 18L3 20.500ZM9 3.500V18M15 6V20.500"/>',
  "ic_opcoes": '<path d="M3 7H11M17 7H21M3 17H7M13 17H21"/><circle cx="14" cy="7" r="2.800"/><circle cx="10" cy="17" r="2.800"/>',
 }
 IC["sobe"] = '<path fill="#000" d="M12 6L20 18H4Z"/>'

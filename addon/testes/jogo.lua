@@ -50,7 +50,8 @@ function M:CreateFontString(n, cam) local t = novo("FontString", n, self); t.cam
 function M:SetTexture(a, g, b, al) if type(a) == "number" then self.tex = nil; self.cor = { a, g, b, al or 1 } else self.tex = a; self.cor = self.cor or { 1, 1, 1, 1 } end end
 function M:SetVertexColor(r, g, b, a) assert(r and g and b); self.cor = { r, g, b, a or 1 } end
 function M:GetStringWidth() local t=(self.txt or ''):gsub('|c%x%x%x%x%x%x%x%x',''):gsub('|r','') return #t*(self.tam or 11)*.52 end
-function M:SetTexCoord(a, b, c, d) self.uv = { a, b, c, d } end
+function M:SetTexCoord(a, b, c, d, e) self.uv = not e and { a, b, c, d } or nil end
+function M:SetDrawLayer(c) self.cam = c end
 function M:SetFont(f, t) assert(t and f); self.fonte = f; self.tam = t end
 function M:SetText(t) assert(t ~= nil or self.tipo == "GameTooltip" or true); local s = t == nil and "" or tostring(t); self.txt = s
   if self.tipo == "EditBox" and self.scr.OnTextChanged then self.scr.OnTextChanged(self) end; if self.tipo == "GameTooltip" then self.dica = { s } end end
@@ -75,7 +76,7 @@ function M:NumLines() return 0 end
 function M:SetOwner(o) self.dono = o; self.dica = nil; if self.scr.OnTooltipCleared then self.scr.OnTooltipCleared(self) end end
 function M:IsOwned(o) return self.dono == o end
 function M:ClearLines() self.dica = nil; if self.scr.OnTooltipCleared then self.scr.OnTooltipCleared(self) end end
-function M:SetHyperlink(l) assert(type(l) == "string" and l:find("item:%d"), "link ruim: " .. tostring(l)); self.link = l; self.dica = { "ITEM " .. l:match("item:%d+") }; if self.scr.OnTooltipSetItem then self.scr.OnTooltipSetItem(self) end end
+function M:SetHyperlink(l) if type(l) == "string" and l:find("^spell:%d") then self.dica = { l } return end; assert(type(l) == "string" and l:find("item:%d"), "link ruim: " .. tostring(l)); self.link = l; self.dica = { "ITEM " .. l:match("item:%d+") }; if self.scr.OnTooltipSetItem then self.scr.OnTooltipSetItem(self) end end
 function M:GetItem() return "x", self.link end
 for _, n in ipairs({ "SetFrameStrata", "SetToplevel", "EnableMouse", "SetMovable", "SetClampedToScreen", "SetClampRectInsets", "RegisterForDrag", "StartMoving", "StopMovingOrSizing", "SetJustifyV", "SetAutoFocus", "ClearFocus", "SetCursorPosition", "EnableMouseWheel", "RegisterForClicks", "SetBagItem", "SetInventoryItem", "SetSpacing", "SetFocus", "HighlightText" }) do M[n] = function() end end
 
@@ -86,7 +87,8 @@ function M:Raise() end
 function M:GetParent() return self.pai end
 function M:GetID() return self.idn or 0 end
 function M:GetWidth() return self.w end
-function M:GetLeft() local p = self.pts.TOPLEFT; return self.raiz and 0 or p and p[3] + p[1]:GetLeft() end
+function M:GetLeft() local p, r = self.pts.TOPLEFT, self.pts.TOPRIGHT; if self.raiz then return 0 end; local e = (p or r) and (p or r)[1]:GetLeft(); return e and (p and p[3] + e or e + (r[1].w or 0) + r[3] - (self.w or 0)) end
+function M:GetTop() local p = self.pts.TOPLEFT or self.pts.TOPRIGHT; return self.raiz and 0 or p and p[4] + (p[1]:GetTop() or 0) end
 function M:GetRight() local e = self:GetLeft(); return e and e + self.w end
 AuctionFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, -104)
 function evento(e, ...) for i = 1, #TODOS do local f = TODOS[i]; if f.ev[e] and f.scr.OnEvent then f.scr.OnEvent(f, e, ...) end end end
@@ -103,6 +105,7 @@ CLASSES = { "Weapon", "Armor", "Container", "Consumable", "Glyph", "Trade Goods"
 function GetAuctionItemClasses() return table.unpack(CLASSES) end
 function GetAuctionItemSubClasses(c) return table.unpack(SUBS[CLASSES[c]] or {}) end
 INVTYPE_HEAD, INVTYPE_NECK, INVTYPE_SHOULDER = "Head", "Neck", "Shoulder"
+for k, v in pairs({ CHEST = "Chest", WAIST = "Waist", LEGS = "Legs", FEET = "Feet", WRIST = "Wrist", HAND = "Hands", FINGER = "Finger", TRINKET = "Trinket", WEAPON = "One-Hand", SHIELD = "Off Hand", RANGED = "Ranged", CLOAK = "Back", ["2HWEAPON"] = "Two-Hand", WEAPONMAINHAND = "Main Hand", WEAPONOFFHAND = "Off Hand", HOLDABLE = "Held In Off-hand", THROWN = "Thrown", RELIC = "Relic" }) do _G["INVTYPE_" .. k] = v end
 function GetAuctionInvTypes(c) if c == 2 then return "INVTYPE_HEAD", 1, "INVTYPE_NECK", nil, "INVTYPE_SHOULDER", 1 end end
 SUFIXO = SUFIXO or {}
 function IsAltKeyDown() return ALTK end
@@ -117,7 +120,7 @@ function ChatEdit_InsertLink(l) if CHAT then NOCHAT = l end return true end
 function HandleModifiedItemClick(l) return ChatEdit_InsertLink(l) end
 function QueryAuctionItems(nome, lmin, lmax, inv, cl, sub, pag, _, qual, tudo)
   local function serve(a) local x = INFO[a[1]]; if not x then return cl == 0 and qual < 0 and not lmin and not lmax end
-    return (cl == 0 or x[1] == CLASSES[cl]) and (sub == 0 or x[2] == SUBS[CLASSES[cl]][sub]) and x[4] >= qual and (not lmin or x[5] >= lmin) and (not lmax or x[5] <= lmax) and (inv == 0 or x[3] == inv) end
+    return (cl == 0 or x[1] == CLASSES[cl]) and (sub == 0 or x[2] == SUBS[CLASSES[cl]][sub]) and x[4] >= qual and (not lmin or x[5] >= lmin) and (not lmin or lmin == 0 or not lmax or x[5] <= lmax) and (inv == 0 or x[3] == inv) end
   assert(AGORA - (AH.ult or 0) >= 1.2, "consulta rápida demais"); AH.ult = AGORA; AH.consultas = AH.consultas + 1
   assert(not tudo, "getAll derruba a conexão"); nome = nome:lower(); local r = {}
   if tudo then r = ANUN; AH.prox = r; AH.total = #r
@@ -140,6 +143,24 @@ function PlaceAuctionBid(t, i, v)
 end
 function GetOwnerAuctionItems() evento("AUCTION_OWNED_LIST_UPDATE") end
 function CancelAuction(i) if AH.trava then return end; local a = table.remove(AH.meus, i); for k, z in ipairs(ANUN) do if z == a then table.remove(ANUN, k); break end end; if not AH.mudo then evento("AUCTION_OWNED_LIST_UPDATE") end end
+-- dungeons
+INSTANCIA = { "Kalimdor", "none" }; TECLAS = {}; NUMMAPA = 0
+function GetInstanceInfo() return INSTANCIA[1], INSTANCIA[2], INSTANCIA[3] end
+WorldMapFrame = novo("Frame", "WorldMapFrame", UIParent); WorldMapFrame.vis = false; WorldMapFrame:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 0, 0); WorldMapFrame.w, WorldMapFrame.h = 1002, 668
+function ToggleFrame(f) if f.vis then f:Hide() else f:Show() end end
+function GetBindingKey(n) if n == "TOGGLEWORLDMAP" then return "M" end end
+function ClearOverrideBindings() TECLAS = {} end
+function SetOverrideBindingClick(_, _, k, b) TECLAS[k] = b end
+function SetMapToCurrentZone() NUMMAPA = NUMMAPA + 1 end
+function GetPlayerMapPosition() return EUX or 0, EUY or 0 end
+function GetCurrentMapDungeonLevel() return EUN or 0 end
+function GetMapInfo() return MAPAEU end
+function GetPlayerFacing() return 1 end
+QLOG, QFEITAS = {}, {}
+function GetNumQuestLogEntries() return #QLOG, #QLOG end
+function GetQuestLogTitle(i) local q = QLOG[i]; return q[1], q[2], nil, nil, nil, nil, nil, nil, q[3] end
+function QueryQuestsCompleted() evento("QUEST_QUERY_COMPLETE") end
+function GetQuestsCompleted() return QFEITAS end
 -- minimapa e página de Interface
 Minimap = novo("Frame", "Minimap", UIParent); Minimap.w, Minimap.h = 140, 140; Minimap:SetPoint("TOPLEFT", UIParent, "TOPLEFT", 1200, -20)
 function M:GetCenter() if self.cen then return self.cen[1], self.cen[2] end; return 1270, 678 end
@@ -152,7 +173,8 @@ function GetCursorPosition() return CX, CY end
 math.atan2 = math.atan2 or function(y, x) return math.atan(y, x) end
 InterfaceOptionsFrame = novo("Frame", "InterfaceOptionsFrame", UIParent); InterfaceOptionsFrame.vis = false
 function InterfaceOptions_AddCategory(p) assert(p.name); PAGINA = p; p.pai = UIParent end
-function GetSpellInfo() return nil end
+MAGIA = MAGIA or {}
+function GetSpellInfo(i) local x = MAGIA[i]; if x then return x[1], "", "Interface\\Icons\\" .. x[2] end end
 function M:SetNumeric() end
 function M:SetMaxLetters() end
 -- personagem
@@ -228,3 +250,19 @@ function desenho()
   return table.concat(o, "\n")
 end
 
+
+function IsShiftKeyDown() return SHIFT end
+
+HideUIPanel = HideUIPanel or function(f) f:Hide() end
+INSTANCE_RESET_SUCCESS = "%s has been reset."
+-- grupo, debuffs e avisos de boss
+CHAT, DEBUFFS, GRUPO, MORTO = {}, {}, { raid = 0, party = 0, onde = "none" }, false
+function SendChatMessage(t, c) CHAT[#CHAT + 1] = c .. ": " .. t end
+function UnitDebuff(u, i) local d = DEBUFFS[i]; if d then return d[1], "", "", 0, nil, d[3], d[3] > 0 and GetTime() + d[3] or 0, nil, nil, nil, d[2] end end
+function GetNumRaidMembers() return GRUPO.raid end
+function GetNumPartyMembers() return GRUPO.party end
+function IsInInstance() return GRUPO.onde ~= "none" and 1 or nil, GRUPO.onde end
+UnitIsDeadOrGhost = function() return MORTO end
+UnitGUID = UnitGUID or function() return "0x0000000000000001" end
+ADDONS = {}
+local antes = IsAddOnLoaded; function IsAddOnLoaded(n) return ADDONS[n] or antes and antes(n) or nil end

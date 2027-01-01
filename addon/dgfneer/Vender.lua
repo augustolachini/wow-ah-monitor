@@ -6,6 +6,8 @@ local lista, v, sel, linhas, dur, buscando, posta = nil, {}, nil, {}, 2, nil, ni
 local porPilha = false -- os campos de preço valem por unidade ou pela pilha inteira
 local COR = { VENDER = K.acento, SEGURAR = K.roxo, TESTAR = K.ouro, NORMAL = K.mudo, ["SEM DADOS"] = K.mudo2, LIVRE = K.kpi }
 local NOME = D.tab({ VENDER = TR"Vender agora", SEGURAR = TR"Segurar", TESTAR = TR"Testar preço", NORMAL = TR"Preço normal", ["SEM DADOS"] = TR"Sem dados", LIVRE = TR"Ninguém vendendo" })
+-- sem histórico: diz se o preço é estimado pela mesma peça com outros stats
+local function nomeS(d) return d.s == "SEM DADOS" and (d.est and TR"Estimado" or d.p and TR"Sem histórico" or TR"Sem preço") or NOME[d.s] end
 local function sinal(x, p, n) return not p and x.base and "LIVRE" or R.bag(x, p, n) end
 local ORD = { VENDER = 1, LIVRE = 2, TESTAR = 2, NORMAL = 3, SEGURAR = 4, ["SEM DADOS"] = 5 }
 
@@ -33,7 +35,7 @@ local function lerBag()
   end end
   for _, d in ipairs(o) do
     d.x = R.info(d.id); local ls, tot = R.linhas((D.anuncios(d.id)))
-    d.p = ls[1] and ls[1].p; d.s = sinal(d.x, d.p, tot); d.npc = select(11, GetItemInfo(d.link)); d.vale = (d.p or d.x.base or 0) * d.q
+    d.p = ls[1] and ls[1].p; d.s = sinal(d.x, d.p, tot); d.npc = select(11, GetItemInfo(d.link)); d.est = D.estima(d.id); d.vale = (d.p or d.x.base or d.est or 0) * d.q
   end
   table.sort(o, function(a, b) if ORD[a.s] ~= ORD[b.s] then return ORD[a.s] < ORD[b.s] end; return a.vale > b.vale end)
   return o
@@ -80,8 +82,8 @@ local function calcula()
     v.r1:SetText(TR"Escreva o buyout para anunciar."); v.r2:SetText(H.mudo .. TR"Não há preço de referência para este item.|r"); v.r3:SetText(""); v.b:Pode(false); v.b:Texto(TR"Anunciar"); return
   end
   local erro = (q < 1 or n < 1) and TR"Escolha quantas unidades vender." or q > sel.pilha and TR"A pilha deste item vai até " .. sel.pilha .. "."
-    or un > sel.q and TR"Tu tem só " .. sel.q .. TR" un." or not p and TR"Buyout não entendido. Escreva como 6g 50s."
-    or (not l or l * math.max(1, q) < 1) and TR"Bid inicial não entendido. Escreva como 6g 50s." or p > 0 and l > p + .5 and TR"O bid inicial não pode passar do buyout."
+    or un > sel.q and TR"Tu tem só " .. sel.q .. TR" un." or not p and TR"Buyout não entendido."
+    or (not l or l * math.max(1, q) < 1) and TR"Escreva o bid inicial." or p > 0 and l > p + .5 and TR"O bid inicial não pode passar do buyout."
   if erro then v.r1:SetText(H.ruim .. erro .. "|r"); v.r2:SetText(""); v.r3:SetText(""); v.b:Pode(false); return end
   local so = p == 0; if so then p = l end
   local bruto = p * un
@@ -136,6 +138,7 @@ local function preco(k)
   else
     p = R.anunciar(sel.x, linhas)
     if linhas[1] and linhas[1].meu == linhas[1].an then p = linhas[1].p end
+    p = p or sel.est
   end
   return p and p >= 1 and math.floor(p) or nil
 end
@@ -178,9 +181,9 @@ local function fichas()
   -- o que já existe na AH com pilha deste tamanho
   local tem; for _, k in ipairs(o) do if k == q then tem = true end end
   local m = not tem and q > 0 and menor(q)
-  v.iq:SetText((tem or q < 1) and TR"embaixo: menor preço na AH" or TR"Pilha de " .. q .. TR" na AH: " .. (m and D.din(m) .. H.mudo .. TR" cada|r" or TR"ninguém vende"))
+  v.iq:SetText((tem or q < 1) and TR"menor preço na AH" .. (v.hora and "  ·  " .. v.hora or "") or TR"Pilha de " .. q .. TR" na AH: " .. (m and D.din(m) .. H.mudo .. TR" cada|r" or TR"ninguém vende"))
   local fila, vez = preco("todos"), porPilha and math.max(1, q) or 1
-  v.ex:SetText(v.mexeu and TR"Preço escrito por ti." or EXP[v.modo] or "")
+  v.ex:SetText(v.mexeu and TR"Preço escrito por ti." or v.modo == "sug" and not linhas[1] and sel.est and TR"Estimado pela mesma peça com outros stats. Veja os parecidos." or EXP[v.modo] or "")
   for _, b in ipairs(v.fp) do
     local p = preco(b.k)
     local baixo = p and fila and (b.k == "normal" or b.k == "alvo") and p < fila * .99
@@ -193,19 +196,31 @@ fichas_ = fichas
 local TXT = D.tab({ VENDER = TR"Está entre os preços mais altos dos últimos 90 dias. Boa hora de vender.", SEGURAR = TR"Está abaixo do que costuma valer. Se não precisa do ouro, espere subir.",
   TESTAR = TR"Muito acima do normal, com pouca procura ou oferta. Anuncie pouco e veja se vende.", NORMAL = TR"Preço dentro do normal. Venda se precisar do ouro ou do espaço.", ["SEM DADOS"] = TR"Ainda sem histórico deste item. Faça scans por alguns dias.",
   LIVRE = TR"Tu escolhe o preço. O normal e o alvo servem de guia." })
+-- o que se sabe de um item sem histórico
+function v.explica()
+  if sel.s ~= "SEM DADOS" then return TXT[sel.s] end
+  if sel.est then return TR"Com estes stats não há histórico. A mesma peça, com qualquer stat, costuma valer " .. D.din(sel.est) .. "." end
+  if (sel.npc or 0) > 0 then return TR"Sem histórico e sem parecidos para comparar. O vendedor comum paga " .. D.din(sel.npc) .. TR" cada." end
+  return TR"Ainda sem histórico deste item. Faça scans por alguns dias."
+end
 local function painel()
   if not sel then v.f:Hide(); v.vz:Show(); return end
   v.f:Show(); v.vz:Hide()
   linhas = R.linhas((D.anuncios(sel.id)))
   sel.p = linhas[1] and linhas[1].p; sel.s = sinal(sel.x, sel.p, linhas[#linhas] and linhas[#linhas].ac)
   v.ic:SetTexture(D.icone(sel.id)); v.nome:SetText(sel.nome); v.sub:SetText(TR"Tu tem " .. D.num(sel.q) .. TR" un." .. "  ·  " .. (sel.p and TR"menor na AH " .. D.din(sel.p) or TR"ninguém vendendo"))
-  local c = COR[sel.s]; v.selo:SetTextColor(c[1], c[2], c[3], 1); v.selo:SetText(NOME[sel.s]); v.exp:SetText(TXT[sel.s])
+  local c = COR[sel.s]; v.selo:SetTextColor(c[1], c[2], c[3], 1); v.selo:SetText(nomeS(sel)); v.exp:SetText((v.explica():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))) -- no pergaminho, a cor das moedas some
+  local ok, porque = D.combinaItem(sel.link); v.comb.porque = porque; local cc = ok and K.acento or K.ruim; v.comb.t:SetTextColor(cc[1], cc[2], cc[3], 1); v.comb.t:SetText(ok == nil and "" or ok and TR"Stats combinam" or TR"Stats não combinam")
+  local eq = D.equipe(D.raiz(sel.id)); v.exp:SetWidth(v.larg - (eq and 122 or 20)); if eq then v.bpar:Show() else v.bpar:Hide() end
+  for _, z in ipairs({ v.par, v.his }) do if z:IsShown() then z.enche() end; z.bt:Liga(z:IsShown() and true or false) end
+  if v.par:IsShown() or v.his:IsShown() then v.form:Hide() else v.form:Show() end
   local _, _, vivo = D.anuncios(sel.id)
-  v.at:SetText(buscando and TR"buscando..." or vivo and H.bom .. TR"preços ao vivo|r" or TR"preços do último scan")
+  v.hora = buscando and TR"buscando preços..." or vivo and H.bom .. TR"preços ao vivo|r" or TR"preços do último scan"
   calcula()
 end
 local function escolhe(d)
   local g = D.db.cfg.pilha[d.id] or {} -- como tu anunciou este item da última vez
+  if sel ~= d then v.par:Hide() end -- o histórico fica aberto e troca de item
   sel = d; local q = math.max(1, math.min(g.q or d.pilha, d.pilha, d.q)); local cabe = math.max(1, math.floor(d.q / q))
   v.mexeu, v.mexeuBid, v.modo, v.ref, v.resto, v.trava = nil, nil, "sug", nil, nil, nil
   v.q:Texto(tostring(q)); v.n:Texto(tostring(math.min(g.n or cabe, cabe)))
@@ -281,9 +296,9 @@ D.tela("vender", TR"Vender", TR"Vender o que está na bag", function(f)
     r.e = T.texto(r, 11, K.mudo2, "RIGHT"); r.e:SetPoint("TOPRIGHT", r, "TOPRIGHT", -8, -24)
   end, function(r, d)
     r.ic:SetTexture(D.icone(d.id)); r.n:SetText(d.nome); r.s:SetText(D.num(d.q) .. TR" un." .. (d.p and " · " .. D.din(d.p) .. TR" cada" or ""))
-    r.p:SetText(d.vale > 0 and D.din(d.vale) or "-"); r.e:SetText(NOME[d.s]); local k = COR[d.s]; r.e:SetTextColor(k[1], k[2], k[3], 1)
+    r.p:SetText(d.vale > 0 and (d.est and not d.p and "~" or "") .. D.din(d.vale) or "-"); r.e:SetText(nomeS(d)); local k = COR[d.s]; r.e:SetTextColor(k[1], k[2], k[3], 1)
     if sel and sel.id == d.id then r:Fundo(K.acentof) end
-    function r.entra(s) D.dicaItem(s, d.id, d.nome, d.link, function(tt) tt:AddLine(NOME[d.s] .. ": " .. TXT[d.s], .77, .79, .78, 1) end) end
+    function r.entra(s) D.dicaItem(s, d.id, d.nome, d.link, function(tt) if d.s ~= "SEM DADOS" then tt:AddLine(NOME[d.s] .. ": " .. TXT[d.s], .77, .79, .78, 1) end end) end
   end, escolhe)
   lista:SetPoint("TOPLEFT", c, "TOPLEFT", 7, -49)
   lista:Titulos("vender", { { TR"Item", function(d) return d.nome end, 1, 44, "LEFT" }, { TR"Un.", function(d) return d.q end, -1, 120, "RIGHT" }, { TR"Cada", function(d) return d.p end, -1, 172, "RIGHT" }, { TR"Sinal", function(d) return ORD[d.s] end, 1, 228, "RIGHT", TR"Os que é hora de vender primeiro." }, { TR"Total", function(d) return d.vale > 0 and d.vale or nil end, -1, LW - 28, "RIGHT", TR"Tudo o que tu tem deste item, somado." } })
@@ -302,11 +317,20 @@ D.tela("vender", TR"Vender", TR"Vender o que está na bag", function(f)
   local va = T.botao(g, 84, 21, TR"Ver na AH", function() if sel then D.naLista(sel.id, sel.nome) end end); va:SetPoint("TOPRIGHT", g, "TOPRIGHT", -12, -8)
   va.dica = TR"Procura este item na Auction House e mostra por quanto cada um está vendendo."
   v.sub = T.texto(g, 11.5, K.mudo2); v.sub:SetPoint("TOPLEFT", g, "TOPLEFT", 56, -31)
-  v.at = T.texto(g, 10.5, K.mudo2, "RIGHT"); v.at:SetPoint("TOPRIGHT", g, "TOPRIGHT", -14, -32)
+  v.bhis = T.botao(g, 84, 21, TR"Histórico", function() v.abre(v.his) end); v.bhis:SetPoint("TOPRIGHT", g, "TOPRIGHT", -12, -31)
+  v.bhis.dica = TR"Gráfico do preço deste item e a lista dia a dia."
   local L = DW - 24
   local cx = T.quadro(g, L, 52, K.acentof, nil, 9); T.papel(cx); cx:SetPoint("TOPLEFT", g, "TOPLEFT", 12, -54)
-  v.selo = T.texto(cx, 14); v.selo:SetPoint("TOPLEFT", cx, "TOPLEFT", 10, -11)
-  v.exp = T.texto(cx, 11.5, K.mudo, "LEFT", L - 20); v.exp:SetPoint("TOPLEFT", cx, "TOPLEFT", 10, -28)
+  v.selo = T.texto(cx, 14); v.selo:SetPoint("TOPLEFT", cx, "TOPLEFT", 10, -6)
+  v.exp = T.texto(cx, 11.5, K.mudo, "LEFT", L - 122); v.exp:SetPoint("TOPLEFT", cx, "TOPLEFT", 10, -22); v.larg = L
+  v.bpar = T.botao(cx, 88, 22, TR"Parecidos", function() v.abre(v.par) end); v.bpar:SetPoint("BOTTOMRIGHT", cx, "BOTTOMRIGHT", -8, 7)
+  v.bpar.dica = TR"Peças do mesmo tipo, raridade e item level que estão à venda, e por quanto."
+  v.comb = CreateFrame("Frame", nil, cx); v.comb:SetWidth(150); v.comb:SetHeight(18); v.comb:SetPoint("TOPRIGHT", cx, "TOPRIGHT", -8, -6); v.comb:EnableMouse(true)
+  v.comb.t = T.texto(cx, 11.5, K.txt, "RIGHT"); v.comb.t:SetPoint("TOPRIGHT", cx, "TOPRIGHT", -10, -9)
+  v.comb:SetScript("OnEnter", function(s) if s.porque then GameTooltip:SetOwner(s, "ANCHOR_TOP"); GameTooltip:SetText(s.porque, 1, 1, 1, 1, 1); GameTooltip:Show() end end)
+  v.comb:SetScript("OnLeave", function() GameTooltip:Hide() end)
+  -- o formulário fica numa camada só dele: some inteiro quando abre Parecidos ou Histórico
+  local fora = g; g = CreateFrame("Frame", nil, fora); g:SetAllPoints(fora); v.form = g
   local function rot(txt, x, y) local t = T.texto(g, 11.5, K.mudo); t:SetPoint("TOPLEFT", g, "TOPLEFT", x, y); t:SetText(txt); return t end
   -- pilhas: campo e atalhos ao lado
   local fw = (L - 104 - 30) / 5
@@ -343,13 +367,13 @@ D.tela("vender", TR"Vender", TR"Vender o que está na bag", function(f)
   end
   v.ex = T.texto(g, 11, K.mudo2); v.ex:SetPoint("TOPLEFT", g, "TOPLEFT", 14, -289)
   local mw = (L - 8) / 2
-  local r2 = rot("", 14, -307); v.l = T.campo(g, mw, 28, "6g 50s"); v.l:SetPoint("TOPLEFT", g, "TOPLEFT", 12, -322)
-  local r1 = rot("", 14 + mw + 8, -307); v.p = T.campo(g, mw, 28, TR"vazio = só bid"); v.p:SetPoint("TOPLEFT", g, "TOPLEFT", 12 + mw + 8, -322)
+  local r2 = rot("", 14, -307); v.l = T.dinheiro(g, mw, 28, "bid"); v.l:SetPoint("TOPLEFT", g, "TOPLEFT", 12, -322)
+  local r1 = rot("", 14 + mw + 8, -307); v.p = T.dinheiro(g, mw, 28, "buyout"); v.p:SetPoint("TOPLEFT", g, "TOPLEFT", 12 + mw + 8, -322)
   local dw = (L - 12) / 3; local pu, pp_
   local function modo(pp)
     local _, _, p, l = valores(); porPilha = pp
     if sel then escreve(v.p, p); escreve(v.l, l) end
-    r1:SetText(pp and TR"Buyout da pilha" or TR"Buyout por unidade"); r2:SetText(pp and TR"Bid inicial da pilha" or TR"Bid inicial por unidade")
+    r1:SetText((pp and TR"Buyout da pilha" or TR"Buyout por unidade") .. H.mudo .. TR" (vazio: só bid)|r"); r2:SetText(pp and TR"Bid inicial da pilha" or TR"Bid inicial por unidade")
     pu:Liga(not pp); pp_:Liga(pp)
   end
   pp_ = T.botao(g, 74, 20, TR"Por pilha", function() modo(true); calcula() end); pp_:SetPoint("TOPRIGHT", g, "TOPRIGHT", -12, -222)
@@ -367,6 +391,49 @@ D.tela("vender", TR"Vender", TR"Vender o que está na bag", function(f)
   for i = 1, 3 do v["r" .. i] = T.texto(g, i == 1 and 14 or 12, K.txt, "LEFT", DW - 28); v["r" .. i]:SetPoint("TOPLEFT", g, "TOPLEFT", 14, -372 - i * 19) end
   v.b = T.botao(g, DW - 24, 34, TR"Anunciar", anunciar, "cheio"); v.b:SetPoint("BOTTOM", g, "BOTTOM", 0, 12)
   v.p.e.saiu = function() local _, _, p, l = valores(); if p and p > 0 then v.ref = l end end
+  -- parecidos à venda, por cima do formulário
+  local function folha(tit, bt)
+    local z = T.quadro(fora, L, f.a - 112 - 12, K.sup, K.linha2, 10); z:SetPoint("TOPLEFT", fora, "TOPLEFT", 12, -112); z:EnableMouse(true); z:Hide(); z.bt = bt
+    local zt = T.texto(z, 13, K.txt); zt:SetPoint("TOPLEFT", z, "TOPLEFT", 12, -12); zt:SetText(tit); z.tit = zt
+    local zb = T.botao(z, 70, 22, TR"Voltar", function() v.abre() end); zb:SetPoint("TOPRIGHT", z, "TOPRIGHT", -10, -7)
+    return z
+  end
+  local z = folha(TR"Parecidos à venda", v.bpar); v.par = z
+  -- histórico: o mesmo gráfico e a mesma lista da tela Detalhes do item
+  v.his = folha(TR"Histórico de preço", v.bhis)
+  v.his.grafico = D.telaHist(v.his, L - 24, f.a - 124 - 52); v.his.grafico:SetPoint("TOPLEFT", v.his, "TOPLEFT", 12, -40)
+  function v.his.enche()
+    -- com estes stats não há pontos: mostra os da mesma peça
+    local id = sel.est and #D.pontos(sel.id) < 2 and D.raiz(sel.id) or sel.id
+    v.his.tit:SetText(id ~= sel.id and TR"Histórico da peça, com qualquer stat" or TR"Histórico de preço")
+    v.his.grafico:Item(id, sel.x.base or sel.est)
+  end
+  function v.abre(qual) -- abre uma folha e fecha a outra; clicar de novo no botão volta ao formulário
+    local era = qual and qual:IsShown(); v.par:Hide(); v.his:Hide()
+    if qual and not era then qual:Show() end
+    painel()
+  end
+  local zs = T.texto(z, 11, K.mudo, "LEFT", L - 24); zs:SetPoint("TOPLEFT", z, "TOPLEFT", 12, -36)
+  local zl = T.lista(z, L - 14, f.a - 124 - 92, function() return 34 end, function(r)
+    r.ic = T.icone(r, 24); r.ic:SetPoint("LEFT", r, "LEFT", 5, 0)
+    r.n = T.texto(r, 12.5, K.txt, "LEFT", L - 190); r.n:SetHeight(14); r.n:SetPoint("TOPLEFT", r, "TOPLEFT", 36, -4)
+    r.s = T.texto(r, 11, K.mudo2); r.s:SetPoint("TOPLEFT", r, "TOPLEFT", 36, -19)
+    r.p = T.texto(r, 13, K.txt, "RIGHT"); r.p:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+    r.nv = T.texto(r, 12, K.mudo, "RIGHT"); r.nv:SetPoint("RIGHT", r, "RIGHT", -104, 0)
+  end, function(r, d)
+    r.ic:SetTexture(D.icone(d.id)); r.n:SetText(d.nome); r.nv:SetText(d.il); r.s:SetText(d.mesma and H.bom .. TR"mesma peça|r" or TR"mesmo tipo"); r.p:SetText(D.din(d.p))
+  end, function(d) D.naLista(d.id, d.nome) end)
+  zl:SetPoint("TOPLEFT", z, "TOPLEFT", 7, -84); zl.vazio:SetText(TR"Nada parecido à venda no último scan.")
+  zl:Titulos("parecidos", { { TR"Item", function(d) return d.nome end, 1, 36, "LEFT" }, { TR"Item level", function(d) return d.il end, -1, L - 124, "RIGHT" }, { TR"Cada", function(d) return d.p end, 1, L - 28, "RIGHT", TR"Menor buyout de cada unidade na última vez que o addon viu este item à venda." } })
+  function z.enche()
+    local o, ps = D.parecidos(sel.id), {}; for i, d in ipairs(o) do ps[i] = d.p end
+    table.sort(ps)
+    local u = D.scan.ultimo(); local ha = u and u.t and D.quando(u.t) or TR"agora"
+    -- a metade do meio: um anúncio absurdo não assusta ninguém
+    local a, b = ps[math.max(1, math.ceil(#ps * .25))], ps[math.max(1, math.ceil(#ps * .75))]
+    zs:SetText(#o == 0 and "" or (#o < 4 and TR"De " .. D.din(ps[1]) .. TR" a " .. D.din(ps[#ps]) or TR"A maioria pede de " .. D.din(a) .. TR" a " .. D.din(b)) .. ", " .. (ha == TR"agora" and TR"agora" or TR"no scan de há " .. ha) .. TR". É o preço pedido, não o vendido. Clique num item para ver na AH.")
+    zl:Dados(o, true)
+  end
   f:SetScript("OnUpdate", function() if v.trava and GetTime() >= v.trava then v.trava = nil; calcula() end; if posta and GetTime() - posta.t > (posta.n > 1 and 4 + posta.n * 2 or 4) then acabou() end end)
   f:SetScript("OnHide", tira)
 end, function() recarrega(true) end)

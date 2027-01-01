@@ -10,6 +10,8 @@ local function dica(tt)
   tt.dgf = true
   local cfg = D.db.cfg
   if cfg.dPreco then D.dicaPreco(tt, id) end
+  local ok, porque = D.combinaItem(link)
+  if ok ~= nil and cfg.dStats then tt:AddLine(D.corCombina(ok)); tt:AddLine(porque, .77, .79, .78, 1) end
   local vend = cfg.dVend and select(11, GetItemInfo(link))
   if vend and vend > 0 then tt:AddDoubleLine(TR"Vendedor paga", D.din(vend), .77, .79, .78, 1, 1, 1) end
   local de = cfg.dDes and D.desencantar(link)
@@ -19,10 +21,12 @@ end
 function D.dicaPreco(tt, id)
   local x, l, t = R.info(id), D.anuncios(id)
   local ls = R.linhas(l); local p = ls[1] and ls[1].p
-  if not x.base and not p then return end
+  local est = D.estima(id)
+  if not x.base and not p and not est then return end
   local cor = D.T.hex.bom
   tt:AddLine(cor .. "dgfneer|r")
   if x.base then tt:AddDoubleLine(x.prov and TR"Mediana de agora" or TR"Normal de 30 dias", D.din(x.base), .77, .79, .78, 1, 1, 1) end
+  if est then tt:AddDoubleLine(TR"Esta peça, com qualquer stat", TR"uns " .. D.din(est), .77, .79, .78, 1, 1, 1) end
   if p then
     local d = ""
     if x.base then local n, g = R.nivel(p, x.base); d = "  " .. (g == 1 and H.bom or g == 3 and H.ruim or H.mudo) .. n:lower() .. "|r" end
