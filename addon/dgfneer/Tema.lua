@@ -129,13 +129,23 @@ end
 
 -- botão do jogo em 3 pedaços. Vermelho faz algo; caixa escura que acende em dourado é escolha (quem usa :Liga); cinza está desligado
 local BU = { { 0, .09375 }, { .09375, .53125 }, { .53125, .625 } }
+-- a arte do botão vermelho tem uma borda vazia em cima e uma sombra embaixo: cresce um tanto para ficar da altura das outras caixas da fila
+local function altura(b, folga)
+  if b.folga == folga then return end
+  b.folga = folga
+  for i, x in ipairs(b.pz) do
+    x:ClearAllPoints()
+    if i == 2 then x:SetPoint("TOPLEFT", b, "TOPLEFT", 10, folga); x:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -10, -folga)
+    else local s = i == 1 and "LEFT" or "RIGHT"; x:SetPoint("TOP" .. s, b, "TOP" .. s, 0, folga); x:SetPoint("BOTTOM" .. s, b, "BOTTOM" .. s, 0, -folga) end
+  end
+end
 local function tresp(b)
   b.pz = {}
   for i, u in ipairs(BU) do
     local x = b:CreateTexture(nil, "BACKGROUND"); x:SetTexCoord(u[1], u[2], 0, .6875); b.pz[i] = x
-    if i ~= 2 then local s = i == 1 and "LEFT" or "RIGHT"; x:SetWidth(10); x:SetPoint("TOP" .. s, b, "TOP" .. s, 0, 0); x:SetPoint("BOTTOM" .. s, b, "BOTTOM" .. s, 0, 0)
-    else x:SetPoint("TOPLEFT", b, "TOPLEFT", 10, 0); x:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -10, 0) end
+    if i ~= 2 then x:SetWidth(10) end
   end
+  altura(b, b:GetHeight() / 24)
   b.luz = b:CreateTexture(nil, "BORDER"); b.luz:SetTexture(W .. "QuestFrame\\UI-QuestTitleHighlight"); b.luz:SetBlendMode("ADD"); b.luz:SetVertexColor(.7, .7, .7, 1); b.luz:SetPoint("TOPLEFT", b, "TOPLEFT", 3, -3); b.luz:SetPoint("BOTTOMRIGHT", b, "BOTTOMRIGHT", -3, 3); b.luz:Hide()
 end
 -- caixa das categorias de Achievements, também em 3 pedaços: é a cara de uma escolha desligada
@@ -146,6 +156,7 @@ local function estadoBlizz(b, estilo)
   local pode = b:IsEnabled() and b:IsEnabled() ~= 0
   local on, escolha = pode and b.on, b.escolha and estilo == "leve" and not b.acao
   local tex = W .. "Buttons\\UI-Panel-Button-" .. (pode and "Up" or "Disabled")
+  altura(b, escolha and 0 or b:GetHeight() / 24)
   for i = 1, 3 do
     local x = b.pz[i]
     if estilo == "liso" or escolha and on then x:Hide()

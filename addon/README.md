@@ -1,4 +1,4 @@
-# dgfneer 0.19.0
+# dgfneer 0.19.1
 
 Para instalar, baixe o `dgfneer.zip` desta pasta. O código está em `dgfneer/`.
 

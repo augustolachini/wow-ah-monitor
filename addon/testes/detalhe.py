@@ -4,13 +4,13 @@ lua("""function CLICA(t,w) for i=#TODOS,1,-1 do local f=TODOS[i] if f.tipo=='But
 function LINHA(fn) for _,f in ipairs(TODOS) do if f.tipo=='Button' and f.dado and f:IsVisible() and fn(f.dado) then return f end end end
 function TEM(t) for _,f in ipairs(TODOS) do if f.txt and f.txt:find(t,1,true) and f:IsVisible() then return true end end return false end""")
 # sem pesquisa: mostra o que tem do scan; pesquisando com Detalhes aberto, abre o item sozinho
-lua("NS.abrir('ah') CLICA('Detalhes',109) rodar(.5) assert(NS.ahDetalhe() and NS.aberta=='ah')"); tela("d1-vazio")
+lua("NS.abrir('ah') CLICA('Detalhes',106) rodar(.5) assert(NS.ahDetalhe() and NS.aberta=='ah')"); tela("d1-vazio")
 lua("NS.pesquisar('infinite dust') rodar(40) assert(NS.ahDetalhe()) assert(TEM('Acumulado') and TEM('Infinite Dust'))"); tela("d2-pesquisa")
 lua("NS.pesquisar('ion dust') rodar(60)"); tela("d3-varios")
 print("itens ao lado:", lua("local n=0 for _,L in ipairs(TODOS) do if L.cb and L:IsVisible() and L.dados and #L.dados>0 and L.dados[1].lista and L.dados[1].nome then n=#L.dados end end return n"))
 lua("local l=LINHA(function(d) return d.lista and d.nome=='Vision Dust' end) l.scr.OnClick(l) rodar(30) assert(NS.aberta=='ah' and TEM('Vision Dust'))")
 # volta para a lista de anúncios; clica num anúncio e abre os detalhes dele
-lua("CLICA('Detalhes',109) assert(not NS.ahDetalhe()) local l=LINHA(function(d) return d.l and d.link and d.b>0 end) N1=l.dado.nome l.scr.OnClick(l) CLICA('Detalhes',84) rodar(30) assert(NS.ahDetalhe() and TEM(N1))"); tela("d4-marcado")
+lua("CLICA('Detalhes',106) assert(not NS.ahDetalhe()) local l=LINHA(function(d) return d.l and d.link and d.b>0 end) N1=l.dado.nome l.scr.OnClick(l) CLICA('Detalhes',84) rodar(30) assert(NS.ahDetalhe() and TEM(N1))"); tela("d4-marcado")
 # compra por dentro da Auction House
 lua("OURO=500000000 local l=LINHA(function(d) return d.lista and d.an and d.meu<d.an end) l.scr.OnClick(l) O1=OURO CLICA('Buyout',124) rodar(6) if OURO==O1 then CLICA('Confirmar compra') rodar(6) end assert(OURO<O1,'nao comprou')"); print("comprou por dentro da AH: ok")
 # menu

@@ -66,7 +66,8 @@ local function area()
   for _, f in ipairs({ GetSubZoneText, GetMinimapZoneText }) do local s = f and f(); local a = s and G.ar[s:lower():match("^%s*(.-)%s*$")]; if a then return a end end
 end
 -- entrou pela porta: está numa das entradas
-function X.entrada() local n = #G.e; for k = 1, N do local e = G.e[(k - 1) % n + 1]; volta(k, k, e[1], e[2], e[3], 5, 12) end; X.perto, X.ruim = true, 0 end
+-- (qual: lista das portas possíveis; sem ela, todas)
+function X.entrada(qual) local l = qual and #qual > 0 and qual or G.e; local n = #l; for k = 1, N do local e = l[(k - 1) % n + 1]; volta(k, k, e[1], e[2], e[3], 5, 12) end; X.perto, X.ruim = true, 0 end
 -- não faz ideia: a área que o jogo diz, ou a dungeon toda
 function X.perdido() X.perto, X.ruim, X.firme = nil, 0, 0; local a = area(); if a then daArea(1, N, a) else todo(1, N) end end
 -- perdeu o rumo (elevador, teleporte): metade perto de onde estava, metade na área ou em todo lugar
@@ -187,12 +188,35 @@ local function passo(dt)
   if v > 0 and GetPlayerFacing and not (UnitOnTaxi and UnitOnTaxi("player")) then local a = (GetPlayerFacing() or 0) + rumo(); sx, sy, s = sx + cos(a) * v * dt, sy + sin(a) * v * dt, s + v * dt end
   t1, t2 = t1 + dt, t2 + dt
   if s > 1 or s > 0 and v == 0 then local d = sqrt(sx * sx + sy * sy); if d > .05 then anda(d, math.atan2(sy, sx)) end; s, sx, sy = 0, 0, 0 end
-  if t2 > .5 then t2 = 0; confere() end
+  if t2 > .5 then t2 = 0; confere(); P.alaCerta() end
   if t1 > .2 then t1 = 0; resume() end
 end
 q:SetScript("OnUpdate", function(_, dt) passo(dt > .5 and .5 or dt) end); X.passo = passo
 D.em("UPDATE_MOUSEOVER_UNIT", function() if G then ve("mouseover") end end)
 D.em("PLAYER_TARGET_CHANGED", function() if G then ve("target") end end)
+
+-- por qual porta entrou: o último lugar do lado de fora, ou a ala que o Dungeon Finder anunciou
+local LFG = { [34] = "dm-east", [36] = "dm-west", [38] = "dm-north", [18] = "sm-graveyard", [163] = "sm-armory", [164] = "sm-cathedral", [165] = "sm-library", [40] = "strat-live", [274] = "strat-undead", [32] = "lbrs", [44] = "ubrs" }
+local rua, convite = {}, nil
+D.em("LFG_PROPOSAL_SHOW", function() local ok, _, id = GetLFGProposal(); convite = ok and LFG[id] or nil end)
+local ronda = CreateFrame("Frame"); local tr, td = 0, 0
+local function olhaRua(dt)
+  tr, td = tr + dt, td + dt; if tr < .4 then return end; tr = 0
+  if P.dentro or not GetMapInfo or WorldMapFrame and WorldMapFrame:IsShown() then return end
+  local x, y = GetPlayerMapPosition("player"); local z = D.posZ[GetMapInfo() or ""]
+  if (not z or (x or 0) + (y or 0) == 0) and td > 3 then td = 0; SetMapToCurrentZone(); x, y = GetPlayerMapPosition("player"); z = D.posZ[GetMapInfo() or ""] end
+  if z and (x or 0) + (y or 0) > 0 then rua.m, rua.x, rua.y, rua.t = z[1], z[4] - y * (z[4] - z[5]), z[2] - x * (z[2] - z[3]), GetTime() end
+end
+ronda:SetScript("OnUpdate", function(_, dt) olhaRua(dt) end); X.olhaRua = olhaRua
+local function portas()
+  local l = {}
+  if IsPartyLFG and IsPartyLFG() and convite then for _, e in ipairs(G.e) do if e[4] == convite then l[#l + 1] = e end end; if #l > 0 then return l end end
+  if not rua.t or GetTime() - rua.t > 90 then return end
+  local m, perto = 70, nil
+  for _, e in ipairs(G.e) do if e[5] == rua.m and e[6] then local q = sqrt((e[6] - rua.x) ^ 2 + (e[7] - rua.y) ^ 2); if q < m then m, perto = q, e end end end
+  return perto and { perto } or nil
+end
+local function aAla(id) local d = id and P.porId[id]; if d and #P.porMapa[d.m] > 1 then P.dentro = d; P.ala[d.m] = d.id end end
 
 local fora -- já esteve fora da dungeon desde que abriu o jogo: a próxima entrada é pela porta
 D.em("PLAYER_ENTERING_WORLD", function()
@@ -202,8 +226,10 @@ D.em("PLAYER_ENTERING_WORLD", function()
   if not D.pos[d.m] then G, r = nil, nil; q:Hide(); return end
   if not G or G.m ~= d.m then G = abre(d.m) end
   r = nil; X.G = G; local t = D.db.dgPos
-  if fora then X.entrada() elseif t and t.m == d.m then volta(1, N, t.x, t.y, t.z, 6); X.perto = true else X.perdido() end
-  fora = nil; resume(); q:Show()
+  X.ala = nil; local l = fora and portas()
+  if l then local antes = P.dentro; aAla(l[1][4]); if P.dentro ~= antes then P.chega(P.dentro, P.dif) end end -- todas as portas da lista são da mesma ala
+  if fora then X.entrada(l) elseif t and t.m == d.m then volta(1, N, t.x, t.y, t.z, 6); X.perto = true else X.perdido() end
+  rua.t, convite = nil, nil; fora = nil; resume(); q:Show()
 end)
 
 -- ===== para o mapa =====
@@ -213,15 +239,46 @@ local function folha(d, x, y, z)
 end
 -- a dungeon tem posição calculada?
 function P.calcula(d) return d and not d.a[1].g and D.pos[d.m] and true or false end
+-- jardas até o caminho mais perto daquela dungeon
+local function longe(d, x, y, z)
+  local k, u, v = folha(d, x, y, z); if not k then return 1e9 end
+  local t, m = D.posT[d.a[k].i], 1e9
+  for _, b in ipairs(d.ordem) do for _, s in ipairs(b.rt or {}) do if s.a == k then
+    for i = 1, #s do local a, c = s[i], s[i + 1] or s[i]; for n = 0, 3 do local q = ((a[1] + (c[1] - a[1]) * n / 4 - u) / t[2]) ^ 2 + ((a[2] + (c[2] - a[2]) * n / 4 - v) / t[4]) ^ 2; if q < m then m = q end end end end end end
+  return sqrt(m)
+end
+-- em que ala o jogador está: a do caminho mais perto (os mapas das alas se cobrem, então estar dentro do desenho não basta)
+local function qualAla()
+  if not r or not r.x or r.c < .8 or not X.perto then return end
+  local m, qual, tem = 1e9, nil, nil
+  for _, d in ipairs(P.porMapa[G.m]) do local q = longe(d, r.x, r.y, r.z); if d.id == X.ala then tem = q; q = q - 20 end; if q < m then m, qual = q, d end end
+  return m < 90 and qual or nil
+end
 -- andar, x, y, raio (em parte da largura do mapa), certeza de 0 a 1
 function P.pos(d)
-  if not G or not r or not r.x or not P.dentro or d.m ~= G.m then return end
+  if not G or not r or not r.x or not P.dentro or d.m ~= G.m or X.ala and X.ala ~= d.id then return end
   local k, u, v, e = folha(d, r.x, r.y, r.z); if k then return k, u, v, math.max(3, r.raio) * e, X.perto and r.c or 0 end
 end
--- dungeon com alas: descobre em qual está
+-- dungeon com alas: descobre em qual está; devolve a ala quando ela muda
 function P.alaCerta()
-  local d = P.dentro; if not d or not G or not r or not r.x or r.c < .8 or not X.perto or P.ala[d.m] or #P.porMapa[d.m] < 2 or folha(d, r.x, r.y, r.z) then return end
-  for _, z in ipairs(P.porMapa[d.m]) do if folha(z, r.x, r.y, r.z) then P.dentro = z; P.ala[d.m] = z.id; return z end end
+  if not G or not P.dentro or #P.porMapa[G.m] < 2 then return end
+  local d = qualAla(); if not d or d.id == X.ala then return end
+  -- duas olhadas seguidas na mesma ala antes de trocar
+  if X.quaseAla ~= d.id then X.quaseAla = d.id; return end
+  X.ala = d.id; local novo = P.dentro ~= d; P.dentro = d; P.ala[d.m] = d.id; return novo and d or nil
+end
+-- onde está, quando o mapa aberto é de outra ala
+function P.outraAla(d) return G and X.ala and d.m == G.m and X.ala ~= d.id and P.porId[X.ala] or nil end
+-- a pessoa disse em que ala está: procura só nela (metade nas entradas, metade no resto)
+function P.naAla(d)
+  if not G or d.m ~= G.m or X.ala then return end
+  local e, a = {}, area(); for _, x in ipairs(G.e) do if x[4] == d.id then e[#e + 1] = x end end
+  X.entrada(e)
+  for k = #e > 0 and fl(N / 2) + 1 or 1, N do
+    for _ = 1, 80 do local i = rnd(G.q); local x, y = lugar(i); if folha(d, x, y, G.z[i]) and (not a or G.a[i] == a or rnd() < .01) then novo(X.pp[k], i, x, y); break end end
+    X.pp[k].p = 1 / N
+  end
+  X.perto, X.firme, X.ruim, X.fora = nil, 0, 0, 0; r = nil; resume()
 end
 -- "Estou aqui": a pessoa aponta no mapa
 function P.aqui(d, k, u, v)
@@ -229,5 +286,5 @@ function P.aqui(d, k, u, v)
   local y, x = (u - t[1]) / t[2], (v - t[3]) / t[4]; local l = {}
   for i = 1, G.q do local z = G.z[i]; if z >= t[5] and z < t[6] then local c = G.cel[i]; local a, b = G.x + (c % G.w + .5) * G.c, G.y + (fl(c / G.w) + .5) * G.c; if (a - x) ^ 2 + (b - y) ^ 2 < 144 then l[#l + 1] = i end end end
   if #l == 0 then return end
-  for n = 1, N do novo(X.pp[n], l[rnd(#l)]); X.pp[n].p = 1 / N end; X.ruim, X.fora, X.perto = 0, 0, true; r = nil; resume(); return true
+  for n = 1, N do novo(X.pp[n], l[rnd(#l)]); X.pp[n].p = 1 / N end; X.ruim, X.fora, X.perto = 0, 0, true; r = nil; resume(); if #P.porMapa[d.m] > 1 then X.ala, P.dentro, P.ala[d.m] = d.id, d, d.id end; return true
 end

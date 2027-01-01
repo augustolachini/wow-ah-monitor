@@ -99,3 +99,16 @@ for _,c in ipairs({{0,0,1},{math.pi/2,-1,0},{math.pi,0,-1},{math.pi*1.5,1,0}}) d
  local dx,dy,n=0,0,0 for i,p in ipairs({{-1,1},{-1,-1},{1,1},{1,-1}}) do if t[i*2]<.1 then dx,dy,n=dx+p[1],dy+p[2],n+1 end end
  assert(n==2 and dx/2==c[2] and dy/2==c[3],'giro '..c[1]..' '..dx..' '..dy) end""")
 print("giro ok")
+
+# várias portas: entra por onde estava do lado de fora, ou pela ala do Dungeon Finder
+lua("""NOMED={} for n,m in pairs(NS.dgMapa) do NOMED[m]=n end
+function PORTA(m,mapa,X1,Y1,lfg,nome) INSTANCIA={'Kalimdor','none'} evento('PLAYER_ENTERING_WORLD') MAPAEU=mapa local z=mapa and NS.posZ[mapa] if z then EUX=(z[2]-Y1)/(z[2]-z[3]) EUY=(z[4]-X1)/(z[4]-z[5]) else EUX,EUY=0,0 end for i=1,10 do P.X.olhaRua(.5) end
+ IsPartyLFG=function() return lfg end GetLFGProposal=function() return true,1,lfg end if lfg then evento('LFG_PROPOSAL_SHOW') end INSTANCIA={NOMED[m],'party',1} evento('PLAYER_ENTERING_WORLD') for i=1,8 do P.X.passo(.3) end
+ assert(P.dentro.id==nome,(P.dentro and P.dentro.id or '?')..' era '..nome) local d=P.dentro assert(P.X.ala==nome,'ala') local k,u,v,_,c=P.pos(d) assert(k and c>.8,'certeza') end
+PORTA(429,'Feralas',-3525,1066,nil,'dm-north') PORTA(429,'Feralas',-3738,934,nil,'dm-east') PORTA(429,'Feralas',-3830,1250,nil,'dm-west') PORTA(429,'Feralas',-4028,126,nil,'dm-east')
+PORTA(429,nil,0,0,38,'dm-north') PORTA(189,'Tirisfal',2878,-836,nil,'sm-armory') PORTA(189,'Tirisfal',2860,-823,nil,'sm-library') PORTA(189,'Tirisfal',2924,-800,nil,'sm-graveyard') PORTA(329,'EasternPlaguelands',3392,-3395,nil,'strat-undead')
+-- na certeza, clicar noutra ala só mostra; o texto diz onde está
+PORTA(429,'Feralas',-3525,1066,nil,'dm-north') P.abreMapa(P.dentro,nil,false) CLICA('East') rodar(.5) assert(P.dentro.id=='dm-north' and TEM('Tu está em Dire Maul: North'))""")
+lua("""-- sem pista nenhuma: dizer a ala procura só nela
+IsPartyLFG=nil rua=nil dgfneerMapa:Hide() INSTANCIA={'Kalimdor','none'} evento('PLAYER_ENTERING_WORLD') MAPAEU=nil EUX,EUY=0,0 T0=T0 INSTANCIA={NOMED[429],'party',1} local g=GetTime GetTime=function() return g()+500 end evento('PLAYER_ENTERING_WORLD') GetTime=g
+P.abreMapa(P.dentro,nil,false) P.X.ala=nil CLICA('North') rodar(.3) assert(P.dentro.id=='dm-north') local n=0 for _,p in ipairs(P.X.pp) do local d=(p.x-255)^2+(p.y+16)^2 if d<100 then n=n+1 end end assert(n>90,'na porta da north: '..n) P.abreMapa(P.dentro,nil,false)"""); tela("p3-north"); print("portas ok")

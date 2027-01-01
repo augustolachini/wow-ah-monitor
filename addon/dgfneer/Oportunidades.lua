@@ -343,11 +343,11 @@ D.tela("oport", TR"Oportunidades", TR"Oportunidades", function(t)
         local o = D.db.cfg.opf or {}; D.db.cfg.opf = o
         if o[s.k] == s.v then o[s.k] = nil else o[s.k] = s.v end
         faixa, sel = nil, nil; lista.ini = 1; pinta(); olha()
-      end); b:SetPoint("TOPLEFT", t, "TOPLEFT", fx, -55); b.k, b.v = g[1], v; fbt[#fbt + 1] = b; fx = fx + w + 3
+      end); b:SetPoint("TOPLEFT", t, "TOPLEFT", fx, -55); b.k, b.v = g[1], v; fbt[#fbt + 1] = b; fx = fx + w + 5
       b.dica = g[1] == "conc" and TR"Mostra só o que fica com no máximo estes anúncios de outros, já sem os que tu compraria. Clique de novo para desligar."
         or g[1] == "gasta" and TR"Mostra só o que dá para comprar gastando até isso. Clique de novo para desligar." or TR"Mostra só o que rende isso ou mais, já sem os 5% da AH. Clique de novo para desligar."
     end
-    fx = fx + 11
+    fx = fx + 9
   end
   local LD, TOPO = 296, 86; local LL, A = t.w - LD - 10, t.a - TOPO
   local c = T.quadro(t, LL, A, K.sup, K.linha, 12); c:SetPoint("TOPLEFT", t, "TOPLEFT", 0, -TOPO)

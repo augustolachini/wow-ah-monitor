@@ -38,7 +38,7 @@ fecha:SetScript("OnLeave", function(s) s.em = nil; xisEstado(); GameTooltip:Hide
 fecha:SetScript("OnMouseDown", function(s) xisEstado(s.em, true) end); fecha:SetScript("OnMouseUp", function(s) xisEstado(s.em) end)
 fecha:SetScript("OnHide", function(s) s.em = nil; xisEstado() end)
 fecha:SetScript("OnClick", function() J:Hide(); if D.naAH then CloseAuctionHouse() end end)
-local orig = T.botao(faixa, 112, 26, TR"Janela original", function() J:Hide() end); orig:SetPoint("RIGHT", fecha, "LEFT", -8, 0)
+local orig = T.botao(faixa, 112, 32, TR"Janela original", function() J:Hide() end); orig:SetPoint("RIGHT", fecha, "LEFT", -8, 0)
 orig.dica = TR"Mostra a Auction House normal do jogo. Para voltar, clique na aba dgfneer ou digite /dgf."
 
 local sub = T.risco(J, K.s2, "ARTWORK"); sub:SetPoint("TOPLEFT", J, "TOPLEFT", 1, -51); sub:SetWidth(W - 2); sub:SetHeight(24)
@@ -130,9 +130,11 @@ D.quer("precos", atual)
 -- o que foi escrito antes de saber o idioma
 -- cada botão do tamanho do próprio texto, com a mesma folga dos dois lados, nos dois idiomas
 local function larguras()
-  local x = 306
-  for _, p in ipairs(PARTES) do local b = pts[p[1]]; local w = math.ceil(b.t:GetStringWidth()); w = w > 20 and 30 + w + 12 or p[4]; b:SetWidth(w); b:ClearAllPoints(); b:SetPoint("LEFT", faixa, "LEFT", x, 0); x = x + w + 6 end
+  -- as letras mudam de largura conforme a tela: a fila termina sempre a 8 da "Janela original" e cresce para a esquerda
+  orig:SetWidth(math.max(104, math.ceil(orig.t:GetStringWidth()) + 24))
+  local x = W - 12 - 12 - 26 - 8 - orig:GetWidth() - 8 - 30
   pts.opcoes:ClearAllPoints(); pts.opcoes:SetPoint("LEFT", faixa, "LEFT", x, 0)
+  for i = #PARTES, 1, -1 do local p = PARTES[i]; local b = pts[p[1]]; local w = math.ceil(b.t:GetStringWidth()); w = w > 20 and 30 + w + 12 or p[4]; x = x - w - 6; b:SetWidth(w); b:ClearAllPoints(); b:SetPoint("LEFT", faixa, "LEFT", x, 0) end
 end
 D.quer("pronto", function()
   if not D.db.cfg.en then return larguras() end

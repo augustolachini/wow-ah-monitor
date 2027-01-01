@@ -14,8 +14,8 @@ def opaco(tex, uv):
         cache[k] = ((min(p[0] for p in px) - x0) / (x1 - x0), (min(p[1] for p in px) - y0) / (y1 - y0), (max(p[0] for p in px) + 1 - x0) / (x1 - x0), (max(p[1] for p in px) + 1 - y0) / (y1 - y0))
     return cache[k]
 lua(r"""function BOTOES() local o={}
- for i,f in ipairs(TODOS) do if f.tipo=='Button' and f.t and f.t.txt and f.t.txt~='' and f:IsVisible() and f.t:IsVisible() then
-  local l,t,r,b=RET(f) local tl,tt,tr,tb=RET(f.t) local p,anc=next(f.t.pts) local pai={RET(f.pai)}
+ for i,f in ipairs(TODOS) do if f.tipo=='Button' and f.t and (f.t.txt and f.t.txt~='' or f.ic) and f:IsVisible() and f.t:IsVisible() then
+  local l,t,r,b=RET(f) local tl,tt,tr,tb=RET(f.t) local p,anc=next(f.t.pts) f.t.txt=f.t.txt or '' local pai={RET(f.pai)}
   local pc={} for k=1,3 do local x=f.pz and f.pz[k] if x and x:IsVisible() and x.tex then local a,b2,c,d=RET(x) pc[#pc+1]=table.concat({a,b2,c,d,x.tex,table.concat(x.uv,',')},';') end end
   o[#o+1]=table.concat({i,(f.t.txt:gsub('[\n\t]',' ')),l,t,r,b,tl,tt,tr,tb,p,(f.t.fonte or ''):match('([%w_]+)%.%a+$') or '',f.t.tam,f.bd and 1 or 0,table.concat(pc,'#'),tostring(f.pai),pai[1],pai[2],pai[3],pai[4],f.ic and 1 or 0,f.pz and 1 or 0},'\t') end end return table.concat(o,'\n') end""")
 achados, vistos = {}, 0
@@ -32,9 +32,11 @@ def confere(nome):
                 a, d, e, g, tex, uv = p.split(";"); a, d, e, g = map(float, (a, d, e, g)); q = opaco(tex, uv)
                 cx.append((a + (e - a) * q[0], d + (g - d) * q[1], a + (e - a) * q[2], d + (g - d) * q[3]))
             x0, y0, x1, y1 = min(q[0] for q in cx), min(q[1] for q in cx), max(q[2] for q in cx), max(q[3] for q in cx)
-        vistos += 1; w = fontes.get(fo.upper() if fo.upper() in fontes else "ARIALN").largura(c[1], tam)
+        vistos += 1; w = fontes.get(fo.upper() if fo.upper() in fontes else "ARIALN").largura(c[1], tam) * (1.16 if "FRIZ" in fo.upper() else 1.1)
         dy = (tt + tb) / 2 + QUEDA - (y0 + y1) / 2; dx = (tl + tr_) / 2 - (x0 + x1) / 2 if anc == "CENTER" else 0
         def acha(tipo, d, txt=txt): achados.setdefault((tipo, txt[:26], d), []).append(nome)
+        so = not txt.strip()  # caixa só com ícone
+        if so: dy = dx = w = 0; txt = '(ícone)'
         if abs(dy) > .6: acha("vertical", f"{abs(dy):.1f} {'abaixo' if dy > 0 else 'acima'} do centro")
         if abs(dx) > 1: acha("horizontal", f"{abs(dx):.1f} para {'a direita' if dx > 0 else 'a esquerda'}")
         livre = x1 - x0 - 6 if anc == "CENTER" else x1 - tl - 3
@@ -47,12 +49,14 @@ def confere(nome):
         for i, q in enumerate(g):
             for z in g[i + 1:]:
                 alt = min(q[3], z[3]) - max(q[1], z[1])
+                if alt > 3 and z[0] - q[2] < 4 and min(q[2], z[2]) - z[0] > -4 and (z[0], z[2]) != (q[0], q[2]): z[7]("colado", f"a {z[0]-q[2]:.0f} de {q[4]}")
                 if alt < .5 * min(q[3] - q[1], z[3] - z[1]) or not -1 <= z[0] - q[2] <= 14: continue
                 if abs((q[1] + q[3]) - (z[1] + z[3])) > 1: z[7]("fila torta", f"ao lado de {q[4]}: centro {((z[1]+z[3])-(q[1]+q[3]))/2:+.1f}")
                 if abs((q[3] - q[1]) - (z[3] - z[1])) > .5: z[7]("altura", f"{z[3]-z[1]:.0f}, ao lado de {q[4]} com {q[3]-q[1]:.0f}")
-                if (q[5], q[6]) != (z[5], z[6]): z[7]("letra", f"{z[5]} {z[6]:g}, ao lado de {q[4]} com {q[5]} {q[6]:g}")
+                if '(ícone)' not in (q[4], z[4]) and (q[5], q[6]) != (z[5], z[6]): z[7]("letra", f"{z[5]} {z[6]:g}, ao lado de {q[4]} com {q[5]} {q[6]:g}")
+if os.environ.get("DGF_EN"): lua("DGFNEER_DB.cfg.en=true evento('PLAYER_LOGIN')")
 lua("""PROFS={{'Professions',1},{'Mining',nil,418},{'Engineering',nil,373}} OURO=5000000 AuctionFrame:Show() evento('AUCTION_HOUSE_SHOW') rodar(1)
-function CLICA(t,w) for i=#TODOS,1,-1 do local f=TODOS[i] if f.tipo=='Button' and f.t and f.t.txt==t and f:IsVisible() and (not w or f.w==w) then f.scr.OnClick(f) return end end error('sem botão '..t) end
+function CLICA(t,w) for i=#TODOS,1,-1 do local f=TODOS[i] if f.tipo=='Button' and f.t and (f.t.txt==t or f.t.txt==NS.L(t)) and f:IsVisible() and (not w or f.w==w) then f.scr.OnClick(f) return end end error('sem botão '..t) end
 function LINHA(fn) for _,f in ipairs(TODOS) do if f.tipo=='Button' and f.dado and f:IsVisible() and fn(f.dado) then return f end end end
 local n=0 for k,a in ipairs(ANUN) do if a[5]>0 and k%977==0 and n<6 then n=n+1 AH.meus[n]={a[1],a[2],a[3],a[4],a[5],'Teste',0} end end
 AH.bids={{36909,'Cobalt Ore',20,100,900000,'Outro',0,500,1},{36912,'Saronite Ore',20,100,900000,'Outro',0,500}}""")

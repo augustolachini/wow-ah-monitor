@@ -49,7 +49,11 @@ function M:CreateTexture(n, cam) local t = novo("Texture", n, self); t.cam = cam
 function M:CreateFontString(n, cam) local t = novo("FontString", n, self); t.cam = cam or "OVERLAY"; return t end
 function M:SetTexture(a, g, b, al) if type(a) == "number" then self.tex = nil; self.cor = { a, g, b, al or 1 } else self.tex = a; self.cor = self.cor or { 1, 1, 1, 1 } end end
 function M:SetVertexColor(r, g, b, a) assert(r and g and b); self.cor = { r, g, b, a or 1 } end
-function M:GetStringWidth() local t=(self.txt or ''):gsub('|c%x%x%x%x%x%x%x%x',''):gsub('|r','') return #t*(self.tam or 11)*.52 end
+-- largura de verdade (LARG vem de testar.py); no jogo as letras saem até 16% mais largas que na fonte (medido num print, 01/01/2027)
+function M:GetStringWidth() local t=(self.txt or ''):gsub('|c%x%x%x%x%x%x%x%x',''):gsub('|r','')
+  local f=LARG and (LARG[((self.fonte or ''):match('([%w_]+)%.%a+$') or ''):upper()] or LARG.ARIALN) if not f then return #t*(self.tam or 11)*.52 end
+  local m=0 for l in (t..'\n'):gmatch('(.-)\n') do local s=0 for c in l:gmatch('[%z\1-\127\194-\244][\128-\191]*') do s=s+(f[c] or .55) end if s>m then m=s end end
+  return m*(self.tam or 11)*(f.esc or 1) end
 function M:SetTexCoord(a, b, c, d, ...) self.uv = not ... and { a, b, c, d } or nil; self.uv8 = ... and { a, b, c, d, ... } or nil end
 function M:SetDrawLayer(c) self.cam = c end
 function M:SetFont(f, t) assert(t and f); self.fonte = f; self.tam = t end

@@ -11,5 +11,5 @@ for sai in ("NS.abrir('vender')", "NS.abrir('meus')", "NS.J:Hide()"):
     print(sai, "-> filtrado", lua("return F1"), "| na volta", lua("return N()"), "de", lua("return T"))
 tela("volta")
 # trocar para Detalhes e voltar não é sair da tela
-lua("FILTRA() CLICA('Detalhes',109) rodar(20) CLICA('Detalhes',109) rodar(.5) assert(LIGADOS()=='truetruetrue')")
+lua("FILTRA() CLICA('Detalhes',106) rodar(20) CLICA('Detalhes',106) rodar(.5) assert(LIGADOS()=='truetruetrue')")
 print("volta: ok")

@@ -373,7 +373,7 @@ D.tela("ah", TR"Comprar", "Auction House", function(f)
   local x = 0
   local function poe(b, w, vao) b:SetPoint("TOPLEFT", f, "TOPLEFT", x, 0); x = x + w + (vao or 6) end
   campo = T.campo(f, 150, 28, TR"Nome do item", pesquisar); poe(campo, 150)
-  nmin = T.campo(f, 44, 28, TR"Nív.", pesquisar); poe(nmin, 44, 3)
+  nmin = T.campo(f, 44, 28, TR"Nív.", pesquisar); poe(nmin, 44)
   nmax = T.campo(f, 44, 28, TR"até", pesquisar); poe(nmax, 44)
   -- mudou o nível com uma pesquisa na tela: refaz sozinha, um segundo depois da última tecla
   for _, c in ipairs({ nmin, nmax }) do

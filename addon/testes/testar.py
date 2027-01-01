@@ -43,6 +43,10 @@ for k in range(0, len(an), 5000):
     lua("for _,x in ipairs({" + ",".join("{%d,%s,%d,%d,%d}" % (i, q(n), p, round(b * 1e4), round(c * 1e4)) for i, n, p, b, c in an[k:k + 5000]) + "}) do ANUN[#ANUN+1]=x end")
 aqui = pathlib.Path(__file__).parent
 lua(f"assert(loadfile({q(aqui/'jogo.lua')}))()")
+if (RAIZ / "inputs/blp/FRIZQT__.ttf").exists():  # largura real das letras; no jogo saem mais largas (medido num print)
+    sys.path.append(str(aqui)); from fonte import Fonte
+    LETRAS = "".join(map(chr, range(32, 127))) + "áàâãçéêíóôõúÁÀÂÃÇÉÊÍÓÔÕÚ·…–%º"
+    lua("LARG={" + ",".join(n + "={esc=" + str(k) + "," + ",".join(f"[{q(c)}]={F.largura(c, 1):.4f}" for c in LETRAS) + "}" for n, k in (("FRIZQT__", 1.16), ("ARIALN", 1.1), ("MORPHEUS", 1.1)) for F in [Fonte(RAIZ / f"inputs/blp/{n}.ttf")]) + "}")
 lua(f"assert(loadfile({q(aqui/'ficha.lua')}))()")  # talentos, conquistas, facções...
 import os
 ad = pathlib.Path(os.environ.get("DGF_PASTA", RAIZ / "addon/dgfneer"))

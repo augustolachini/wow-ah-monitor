@@ -165,8 +165,9 @@ local function grafico(pai, w)
   P:SetScript("OnUpdate", function() if P.dentro then G.noX((GetCursorPosition()) / P:GetEffectiveScale() - P:GetLeft()) end end)
   -- períodos e, por último, a lista dia a dia no lugar do gráfico
   for i = 1, 6 do
-    bt[i] = T.botao(pai, larg, 20, i == 6 and TR"Dia a dia" or TR(PER[i][1]), function() D.db.cfg.graf = i; G.em = nil; G.troca() end); bt[i]:SetPoint("TOPLEFT", G, "TOPLEFT", (i - 1) * (larg + 4), 0)
+    bt[i] = T.botao(pai, i == 6 and larg + 10 or larg - 2, 20, i == 6 and TR"Dia a dia" or TR(PER[i][1]), function() D.db.cfg.graf = i; G.em = nil; G.troca() end); bt[i]:SetPoint("TOPLEFT", G, "TOPLEFT", (i - 1) * (larg + 2), 0)
   end
+  T.muda(function() bt[6].t:SetFont(T.FONTE, 12) end)
   function G.troca()
     local k = D.db.cfg.graf or 3
     for i, b in ipairs(bt) do b:Liga(i == k) end
