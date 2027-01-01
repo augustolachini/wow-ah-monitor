@@ -276,7 +276,9 @@ function ToggleAutoRun() end
 function GetUnitSpeed() return VELO or 0 end
 function GetPlayerFacing() return FACE or 1 end
 function GetSubZoneText() return AREA or "" end
-function GetMinimapZoneText() return AREA or "" end
+function GetMinimapZoneText() return AREA or INSTANCIA and INSTANCIA[1] or "" end
+function IsOutdoors() return ABERTO and 1 or nil end
+function IsIndoors() return not ABERTO and 1 or nil end
 function CheckInteractDistance(u, n) return DIST and DIST <= (n == 2 and 11 or n == 3 and 10 or 28) end
 function IsMouselooking() return false end
 for n, v in pairs({ UnitExists = function(u) return ALVO and ALVO[u] and true or false end, UnitIsPlayer = function() return false end, UnitIsDead = function() return false end, UnitAffectingCombat = function() return false end }) do _G[n] = _G[n] or v end

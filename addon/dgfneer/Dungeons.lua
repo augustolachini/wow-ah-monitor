@@ -336,7 +336,8 @@ function P.mapa(pai, w, h)
     end
     local d, a = self.d, self.d and self.d.a[self.andar]
     if P.calcula(d) then -- o jogo não diz: posição calculada (Posicao.lua)
-      local k, x, y, raio, c = P.pos(d); if not k or c < .4 then return eu:Hide() end
+      local k, x, y, raio, c, quase = P.pos(d); if not k or c < .4 and not quase then return eu:Hide() end
+      eu:SetAlpha(quase and .5 or 1)
       if k ~= self.andar then if not self.q and self.segue and self.noAndar ~= k then self.noAndar = k; self:Andar(k) end; if k ~= self.andar then return eu:Hide() end end
       self.noAndar = k; seta(x, y)
       -- o círculo é o tamanho da dúvida
@@ -391,8 +392,8 @@ function P.painel(pai, w, mw, tx)
   local CANTO = { { "BOTTOMRIGHT", -8, 8 }, { "TOPRIGHT", -8, -36 }, { "TOPLEFT", 8, -36 } }
   function m:aoEu()
     if not P.calcula(self.d) or not P.dentro or P.dentro.m ~= self.d.m then pega:Hide(); return ps:Hide() end
-    local k, _, _, _, c = P.pos(self.d); local o = P.outraAla(self.d)
-    local t = pega:IsShown() and TR"Clique no mapa, onde tu está" or o and TR"Tu está em " .. o.n or k and c >= .4 and TR"Tua posição (calculada)" or TR"Procurando onde tu está: ande um pouco"
+    local k, _, _, _, c, quase = P.pos(self.d); local o = P.outraAla(self.d)
+    local t = pega:IsShown() and TR"Clique no mapa, onde tu está" or o and TR"Tu está em " .. o.n or k and c >= .4 and TR"Tua posição (calculada)" or k and quase and (P.X.lugar and TR"Aproximado: " .. P.X.lugar or TR"Posição aproximada: ande um pouco") or TR"Procurando onde tu está: ande um pouco"
     if ps.e ~= t then ps.e = t; ps.t:SetText(t); ps:SetWidth(ps.t:GetStringWidth() + 102) end; ps.b:Liga(pega:IsShown() and true or false)
     -- vai para o canto que não cobre a entrada nem os bosses
     local lw, melhor, mq = ps:GetWidth(), nil, 1e9

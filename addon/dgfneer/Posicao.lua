@@ -4,16 +4,18 @@
 local _, D = ...
 local P = D.P
 local fl, sqrt, rnd, cos, sin = math.floor, math.sqrt, math.random, math.cos, math.sin
-local N, ALF = 220, {}
+local N, ALF = 300, {}
 do local k = 0; for c = 35, 126 do if c ~= 92 then ALF[c] = k; k = k + 1 end end end
+local PRESO = .012
 local X = { pp = {} }; P.X = X
 local G, atual, r -- chão da dungeon; palpites; resumo do que se sabe
 
 -- ===== chão =====
 local function abre(m)
   local d = D.pos[m]; if not d then return end
-  local g = { m = m, x = d.x, y = d.y, c = d.c, w = d.w, h = d.h, ar = {}, pri = {}, pro = {}, z = {}, a = {}, cel = {}, e = d.e, n = d.n, l = d.l, porArea = {} }
-  for i, n in ipairs(d.ar) do g.ar[n:lower()] = i end
+  local g = { m = m, x = d.x, y = d.y, c = d.c, w = d.w, h = d.h, ar = {}, nomes = {}, pri = {}, pro = {}, z = {}, a = {}, cel = {}, e = d.e, n = d.n, l = d.l, porArea = {} }
+  -- cada pedaço do chão tem o nome da área e se é aberto ("o") ou coberto ("i"); 0 = não se sabe
+  for i, n in ipairs(d.ar) do local s = n:sub(2):lower(); g.ar[i] = { s, n:sub(1, 1) == "o" }; g.nomes[s] = true; if g.ar[i][2] then g.abre = true else g.fecha = true end end
   local s, i, n, c, b = d.s, 1, #d.s, 0, string.byte
   local pri, pro, z, a, cel, q = g.pri, g.pro, g.z, g.a, g.cel, 0
   while i <= n do
@@ -58,12 +60,27 @@ local function volta(de, ate, x, y, z, raio, dz)
   end
 end
 local function daArea(de, ate, a)
-  local l = G.porArea[a]; if not l then l = {}; for i = 1, G.q do if G.a[i] == a then l[#l + 1] = i end end; G.porArea[a] = l end
+  local l = G.porArea[a.id]; if not l then l = {}; for i = 1, G.q do if a[G.a[i]] == 1 then l[#l + 1] = i end end; G.porArea[a.id] = l end
   for k = de, ate do local p = X.pp[k] or {}; X.pp[k] = p; novo(p, #l > 0 and l[rnd(#l)] or rnd(G.q)); p.p = 1 / N end
 end
 local function todo(de, ate) for k = de, ate do local p = X.pp[k] or {}; X.pp[k] = p; novo(p, rnd(G.q)); p.p = 1 / N end end
+-- o que o jogo diz do lugar: nome da área (ou que ela não tem nome) e se é coberto. Devolve quanto cada tipo de chão combina
+local sabe = {}
 local function area()
-  for _, f in ipairs({ GetSubZoneText, GetMinimapZoneText }) do local s = f and f(); local a = s and G.ar[s:lower():match("^%s*(.-)%s*$")]; if a then return a end end
+  local sub, mini = GetSubZoneText and GetSubZoneText() or "", GetMinimapZoneText and GetMinimapZoneText() or ""
+  local s = (sub ~= "" and sub or mini):lower():match("^%s*(.-)%s*$")
+  if not G.nomes[s] then
+    -- sem área, o minimapa mostra só o nome da dungeon; outro nome é de um lugar que não conhecemos
+    local inst, zona = GetInstanceInfo and GetInstanceInfo() or "", GetRealZoneText and GetRealZoneText() or ""
+    X.lugar = nil
+    if sub == "" and (s == "" or s == inst:lower() or s == zona:lower()) then s = "" else s = nil end
+  else X.lugar = s ~= "" and (sub ~= "" and sub or mini) or nil end
+  local f; if IsIndoors and IsOutdoors and G.abre and G.fecha then if IsOutdoors() then f = true elseif IsIndoors() then f = false end end
+  if not s and f == nil then return end
+  local id = G.m .. (s or "?") .. tostring(f); local a = sabe[id]; if a then return a end
+  a = { id = id, [0] = s and s ~= "" and .88 or 1 }; local algum
+  for k, x in ipairs(G.ar) do a[k] = (s and x[1] ~= s and .6 or 1) * (f ~= nil and x[2] ~= f and .72 or 1); if a[k] == 1 then algum = true end end
+  a.algum = algum; sabe[id] = a; return a
 end
 -- entrou pela porta: está numa das entradas
 -- (qual: lista das portas possíveis; sem ela, todas)
@@ -87,7 +104,7 @@ local function sorteia() -- os fortes se repetem, os fracos somem
   local o, u, c, j = {}, rnd() / N, X.pp[1].p, 1
   for k = 1, N do
     local a = u + (k - 1) / N; while a > c and j < N do j = j + 1; c = c + X.pp[j].p end
-    local p = X.pp[j]; o[k] = { x = p.x + gauss() * .35, y = p.y + gauss() * .35, i = p.i, k = p.k + gauss() * .006, v = p.v + gauss() * .006, p = 1 / N }
+    local p = X.pp[j]; o[k] = { x = p.x + gauss() * .35, y = p.y + gauss() * .35, i = p.i, k = p.k + gauss() * .006, v = p.v + gauss() * .006, s = p.s, p = 1 / N }
   end
   X.pp = o
 end
@@ -96,6 +113,9 @@ local function anda(s, t)
   local bate = 0
   for k = 1, N do
     local p = X.pp[k]; local a, q = t + p.v + gauss() * .035, s * p.k * (1 + gauss() * .03)
+    -- o jogo diz que corre mesmo empurrando uma parede: alguns palpites supõem que ficou preso por um momento
+    if p.s then if rnd() < .3 then p.s = nil end elseif rnd() < PRESO then p.s = true end
+    if p.s then q = q * .1 end
     local n = math.ceil(q / 1.6); local dx, dy = cos(a) * q / n, sin(a) * q / n
     for _ = 1, n do
       local z = G.z[p.i]; local i = piso(p.x + dx, p.y + dy, z, 4.2, 5)
@@ -114,28 +134,59 @@ local function anda(s, t)
   local v = soma(); if v == 0 or X.ruim > 14 then refaz() elseif v < N * .55 then sorteia() end
 end
 -- o que o jogo mostra agora: nome da área e NPC parado que está selecionado
+-- distâncias que dá para medir até um NPC: interação e alcance das magias do personagem
+local mag
+local function magias()
+  mag = {}; local visto = {}
+  for i = 1, 400 do local n = GetSpellName and GetSpellName(i, "spell"); if not n then break end
+    local _, _, _, _, _, _, _, mi, ma = GetSpellInfo(n); if ma and ma >= 5 and ma <= 60 and not visto[ma] and (mi or 0) == 0 then visto[ma] = true; mag[#mag + 1] = { n, ma } end end
+end
+D.em("SPELLS_CHANGED", function() mag = nil end)
 local function npc(u)
   if not UnitExists(u) or UnitIsPlayer(u) or UnitIsDead(u) or UnitAffectingCombat(u) or not CheckInteractDistance then return end
   local id = tonumber((UnitGUID(u) or ""):sub(-12, -7), 16); local s = id and G.n[id]; if not s then return end
-  local d = CheckInteractDistance(u, 2) and 13 or CheckInteractDistance(u, 4) and 31; if d then return s, d end
+  local de, ate = 0, 1e9
+  local function mede(r, d) if r == 1 or r == true then ate = math.min(ate, d) elseif r == 0 or r == false then de = math.max(de, d) end end
+  if CheckInteractDistance(u, 2) then ate = 11 elseif CheckInteractDistance(u, 4) then de, ate = 11, 28 else de = 28 end
+  if not mag then magias() end
+  if IsSpellInRange then for _, m in ipairs(mag) do mede(IsSpellInRange(m[1], u), m[2]) end end
+  if ate > 60 then ate = 60 end -- mais longe que isso quase não dá para selecionar
+  if de < ate then return s, de, ate, id end
 end
+local pts = {} -- lugares de cada NPC
 local function ve(u)
-  local s, d = npc(u); if not s then return end
-  local l, t = {}, 0; for x, y, z in s:gmatch("(%-?%d+),(%-?%d+),(%-?%d+)") do l[#l + 1] = { tonumber(x), tonumber(y), tonumber(z) } end
-  for k = 1, N do local p, ok = X.pp[k], nil; for _, q in ipairs(l) do if (p.x - q[1]) ^ 2 + (p.y - q[2]) ^ 2 < (d + 3) ^ 2 and math.abs(G.z[p.i] - q[3]) < 14 then ok = true end end; if ok then t = t + p.p else p.p = p.p * .25 end end
-  if t < .03 then for k = 1, N do local q = l[(k - 1) % #l + 1]; volta(k, k, q[1], q[2], q[3], d, 8) end end
-  X.perto = true; if soma() < N * .55 then sorteia() end
+  local s, de, ate = npc(u); if not s then return end
+  local l, t = pts[s], 0; if not l then l = {}; for x, y, z in s:gmatch("(%-?%d+),(%-?%d+),(%-?%d+)") do l[#l + 1] = { tonumber(x), tonumber(y), tonumber(z) } end; pts[s] = l end
+  -- folga: o tamanho do corpo do NPC e os passos que ele dá
+  local a, b = math.max(0, de - 5) ^ 2, (ate + 6) ^ 2; local dz = math.max(14, ate * .6)
+  for k = 1, N do local p, ok = X.pp[k], nil; for _, q in ipairs(l) do local d = (p.x - q[1]) ^ 2 + (p.y - q[2]) ^ 2; if d >= a and d < b and math.abs(G.z[p.i] - q[3]) < dz then ok = true; break end end; if ok then t = t + p.p else p.p = p.p * .35 end end
+  -- ninguém combina: recomeça em volta dele, se são poucos lugares e ele está perto
+  if t < .03 then
+    if #l <= 3 and ate <= 31 then for k = 1, N do local q = l[(k - 1) % #l + 1]; volta(k, k, q[1], q[2], q[3], ate, 8) end; X.perto = #l == 1 or X.perto else for k = 1, N do X.pp[k].p = X.pp[k].p / .35 end end
+  elseif #l == 1 then X.perto = true end
+  if soma() < N * .55 then sorteia() end
+end
+-- a área não é a que se pensava: o chão certo mais perto de onde estava; só depois a área inteira
+local function outra(a)
+  if r and r.x and G.porArea then
+    daArea(1, N, a); local l = G.porArea[a.id]; local o = {}
+    for raio = 30, 90, 30 do
+      for _, i in ipairs(l) do local c = G.cel[i]; local x, y = G.x + (c % G.w + .5) * G.c, G.y + (fl(c / G.w) + .5) * G.c; if (x - r.x) ^ 2 + (y - r.y) ^ 2 < raio * raio and math.abs(G.z[i] - r.z) < 30 then o[#o + 1] = i end end
+      if #o > 12 then for k = 1, fl(N * .8) do novo(X.pp[k], o[rnd(#o)]) end; return end
+    end
+    X.perto, X.firme = nil, 0
+  else daArea(1, N, a) end
 end
 local function confere()
   local a = area()
   if a then
     local t = 0
-    for k = 1, N do local p = X.pp[k]; local b = G.a[p.i]; if b == a then t = t + p.p elseif b == 0 then p.p = p.p * .88 else p.p = p.p * .6 end end
+    for k = 1, N do local p = X.pp[k]; local c = a[G.a[p.i]] or 1; if c == 1 and (G.a[p.i] ~= 0 or not a.algum) then t = t + p.p end; p.p = p.p * c end
     -- na porta entre duas áreas o jogo demora um pouco a trocar o nome: só desiste depois de um tempo
-    X.fora = t < .03 and (X.fora or 0) + 1 or 0
-    if X.fora > 6 then X.fora = 0; daArea(1, N, a) elseif soma() < N * .55 then sorteia() end
+    X.fora = a.algum and t < .03 and (X.fora or 0) + 1 or 0
+    if X.fora > 6 then X.fora = 0; outra(a) elseif soma() < N * .55 then sorteia() end
   end
-  ve("target")
+  ve("target"); ve("focus"); ve("pettarget"); for i = 1, 4 do ve("party" .. i .. "target") end
   -- elevador: quem está ao pé dele pode ter subido ou descido
   for _, l in ipairs(G.l) do for k = 1, N do local p = X.pp[k]; if (p.x - l[1]) ^ 2 + (p.y - l[2]) ^ 2 < 100 and rnd() < .06 then
     local z = G.z[p.i]; local w = math.abs(z - l[3]) < 9 and l[4] or math.abs(z - l[4]) < 9 and l[3]; local i = w and piso(p.x, p.y, w, 9, 9) or w and piso(l[1], l[2], w, 9, 9)
@@ -156,6 +207,7 @@ local function resume()
   r = r or {}; r.x, r.y, r.z, r.c, r.raio = x, y, z, s, sqrt(sq / s)
   -- começou sem saber: só confia depois de alguns segundos andando com quase todos os palpites juntos
   if not X.perto then X.firme = s > .85 and (X.firme or 0) + (GetUnitSpeed("player") > 0 and 1 or 0) or 0; if X.firme > 20 then X.perto = true end end
+  if X.perto then X.teve = true end
   if s > .5 and X.perto then local t = D.db.dgPos or {}; D.db.dgPos = t; t.m, t.x, t.y, t.z = G.m, fl(x), fl(y), fl(z) end
 end
 
@@ -226,7 +278,7 @@ D.em("PLAYER_ENTERING_WORLD", function()
   if not D.pos[d.m] then G, r = nil, nil; q:Hide(); return end
   if not G or G.m ~= d.m then G = abre(d.m) end
   r = nil; X.G = G; local t = D.db.dgPos
-  X.ala = nil; local l = fora and portas()
+  X.ala, X.teve = nil, nil; local l = fora and portas()
   if l then local antes = P.dentro; aAla(l[1][4]); if P.dentro ~= antes then P.chega(P.dentro, P.dif) end end -- todas as portas da lista são da mesma ala
   if fora then X.entrada(l) elseif t and t.m == d.m then volta(1, N, t.x, t.y, t.z, 6); X.perto = true else X.perdido() end
   rua.t, convite = nil, nil; fora = nil; resume(); q:Show()
@@ -257,7 +309,7 @@ end
 -- andar, x, y, raio (em parte da largura do mapa), certeza de 0 a 1
 function P.pos(d)
   if not G or not r or not r.x or not P.dentro or d.m ~= G.m or X.ala and X.ala ~= d.id then return end
-  local k, u, v, e = folha(d, r.x, r.y, r.z); if k then return k, u, v, math.max(3, r.raio) * e, X.perto and r.c or 0 end
+  local k, u, v, e = folha(d, r.x, r.y, r.z); if k then return k, u, v, math.max(3, r.raio) * e, X.perto and r.c or 0, (X.teve and r.c > .25 or X.lugar and r.c > .08) and not (X.perto and r.c >= .4) end
 end
 -- dungeon com alas: descobre em qual está; devolve a ala quando ela muda
 function P.alaCerta()
@@ -273,11 +325,14 @@ function P.outraAla(d) return G and X.ala and d.m == G.m and X.ala ~= d.id and P
 function P.naAla(d)
   if not G or d.m ~= G.m or X.ala then return end
   local e, a = {}, area(); for _, x in ipairs(G.e) do if x[4] == d.id then e[#e + 1] = x end end
+  local velho = {}; for k = 1, fl(N / 4) do local p = X.pp[k * 4]; velho[k] = { x = p.x, y = p.y, i = p.i, k = p.k, v = p.v } end
   X.entrada(e)
   for k = #e > 0 and fl(N / 2) + 1 or 1, N do
-    for _ = 1, 80 do local i = rnd(G.q); local x, y = lugar(i); if folha(d, x, y, G.z[i]) and (not a or G.a[i] == a or rnd() < .01) then novo(X.pp[k], i, x, y); break end end
+    for _ = 1, 80 do local i = rnd(G.q); local x, y = lugar(i); if folha(d, x, y, G.z[i]) and (not a or (a[G.a[i]] or 1) > .8 or rnd() < .01) then novo(X.pp[k], i, x, y); break end end
     X.pp[k].p = 1 / N
   end
+  -- a pessoa pode ter clicado na ala errada: um quarto continua onde estava
+  for k, p in ipairs(velho) do p.p = 1 / N; X.pp[k * 4] = p end
   X.perto, X.firme, X.ruim, X.fora = nil, 0, 0, 0; r = nil; resume()
 end
 -- "Estou aqui": a pessoa aponta no mapa
