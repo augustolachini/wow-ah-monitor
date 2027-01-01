@@ -6,7 +6,7 @@ local P = D.P
 local fl, sqrt, rnd, cos, sin = math.floor, math.sqrt, math.random, math.cos, math.sin
 local N, ALF = 300, {}
 do local k = 0; for c = 35, 126 do if c ~= 92 then ALF[c] = k; k = k + 1 end end end
-local PRESO = .012
+local PRESO, FURO = .012, .62
 local X = { pp = {} }; P.X = X
 local G, atual, r -- chão da dungeon; palpites; resumo do que se sabe
 
@@ -46,10 +46,16 @@ local function piso(x, y, z, sobe, desce, so)
     end
   end
 end
+-- um andar qualquer naquele ponto, até 45 jardas acima ou abaixo
+local function andar(x, y, z)
+  local a, b = fl((x - G.x) / G.c), fl((y - G.y) / G.c); if a < 0 or b < 0 or a >= G.w or b >= G.h then return end
+  local i, n, e = G.pri[b * G.w + a], 0, nil; while i do if math.abs(G.z[i] - z) < 45 then n = n + 1; if rnd() < 1 / n then e = i end end; i = G.pro[i] end
+  return e
+end
 local function lugar(i) local c = G.cel[i]; return G.x + (c % G.w + rnd()) * G.c, G.y + (fl(c / G.w) + rnd()) * G.c end
 
 -- ===== palpites =====
-local function novo(p, i, x, y) if not x then x, y = lugar(i) end; p.x, p.y, p.i, p.k, p.v = x, y, i, 1 + (rnd() + rnd() - 1) * .07, (rnd() + rnd() - 1) * .05 end
+local function novo(p, i, x, y) if not x then x, y = lugar(i) end; p.o = nil; p.x, p.y, p.i, p.k, p.v = x, y, i, 1 + (rnd() + rnd() - 1) * .07, (rnd() + rnd() - 1) * .05 end
 local function gauss() return (rnd() + rnd() + rnd() - 1.5) * 2 end
 -- espalha de..ate em volta de um ponto
 local function volta(de, ate, x, y, z, raio, dz)
@@ -89,7 +95,8 @@ function X.entrada(qual) local l = qual and #qual > 0 and qual or G.e; local n =
 function X.perdido() X.perto, X.ruim, X.firme = nil, 0, 0; local a = area(); if a then daArea(1, N, a) else todo(1, N) end end
 -- perdeu o rumo (elevador, teleporte): metade perto de onde estava, metade na área ou em todo lugar
 local function refaz()
-  X.ruim, X.perto, X.firme = 0, nil, 0; local a = area(); local e, m = r, 0
+  X.refez = (X.refez or 0) + 1; local certo = X.medido and X.perto and X.refez < 5; X.ruim, X.firme = 0, 0; if not certo then X.perto = nil end; local a = area(); local e, m = r, 0
+  if certo and e and e.x then m = fl(N * .7); volta(1, m, e.x, e.y, e.z, 6, 45); return volta(m + 1, N, e.x, e.y, e.z, 40, 45) end
   if e and e.x then m = fl(N / 2); volta(1, m, e.x, e.y, e.z, 40, 60) end
   if a then daArea(m + 1, N, a) else todo(m + 1, N) end
 end
@@ -104,23 +111,36 @@ local function sorteia() -- os fortes se repetem, os fracos somem
   local o, u, c, j = {}, rnd() / N, X.pp[1].p, 1
   for k = 1, N do
     local a = u + (k - 1) / N; while a > c and j < N do j = j + 1; c = c + X.pp[j].p end
-    local p = X.pp[j]; o[k] = { x = p.x + gauss() * .35, y = p.y + gauss() * .35, i = p.i, k = p.k + gauss() * .006, v = p.v + gauss() * .006, s = p.s, p = 1 / N }
+    local p = X.pp[j]; o[k] = { x = p.x + gauss() * .35, y = p.y + gauss() * .35, i = p.i, k = p.k + gauss() * .006, v = p.v + gauss() * .006, s = p.s, o = p.o, p = 1 / N }
   end
   X.pp = o
 end
--- anda s jardas na direção t
-local function anda(s, t)
+-- pulo de uma vez só (charge, blink, portal dentro da dungeon), medido pelo ping
+local function salta(dx, dy)
+  for k = 1, N do local p = X.pp[k]; local a, b = p.x + dx, p.y + dy; local i = piso(a, b, G.z[p.i], 9, 16); if not i then i = piso(a, b, G.z[p.i], 200, 200); p.p = p.p * .3 end; if i then p.x, p.y, p.i = a, b, i else p.p = p.p * .05 end end
+  local v = soma(); if v == 0 then refaz() elseif v < N * .55 then sorteia() end
+end
+-- anda s jardas na direção t (ex: medido pelo ping do minimapa, e não calculado)
+local function anda(s, t, ex)
   local bate = 0
   for k = 1, N do
     local p = X.pp[k]; local a, q = t + p.v + gauss() * .035, s * p.k * (1 + gauss() * .03)
     -- o jogo diz que corre mesmo empurrando uma parede: alguns palpites supõem que ficou preso por um momento
-    if p.s then if rnd() < .3 then p.s = nil end elseif rnd() < PRESO then p.s = true end
+    if ex then a, q, p.s = t + gauss() * .01, s * (1 + gauss() * .01), nil
+    elseif p.s then if rnd() < .3 then p.s = nil end elseif rnd() < PRESO then p.s = true end
     if p.s then q = q * .1 end
     local n = math.ceil(q / 1.6); local dx, dy = cos(a) * q / n, sin(a) * q / n
     for _ = 1, n do
       local z = G.z[p.i]; local i = piso(p.x + dx, p.y + dy, z, 4.2, 5)
       if not i then i = piso(p.x + dx, p.y + dy, z, 0, 16); if i then p.p = p.p * .3 end end -- cair de um andar para outro é raro
-      if i then p.x, p.y, p.i = p.x + dx, p.y + dy, i
+      if i then p.x, p.y, p.i, p.o = p.x + dx, p.y + dy, i, nil
+      elseif ex then
+        -- o passo é medido: o lugar vale mesmo se falta um pedaço de chão no nosso mapa; muito tempo fora do chão é que é erro
+        local o = (p.o or 0) + q / n; p.x, p.y, p.o = p.x + dx, p.y + dy, o; bate = bate + p.p * q / n
+        local w = o < 30 and piso(p.x, p.y, z, 4.2 + o * .8, 5 + o * .8)
+        if not w and rnd() < .2 then w = andar(p.x, p.y, z); if w then p.p = p.p * .6 end end -- pode estar no corredor de cima ou no de baixo
+        if w then p.i, p.o = w, nil end
+        p.p = p.p * FURO ^ (q / n)
       else
         bate = bate + p.p * q / n
         -- encosta na parede e desliza
@@ -130,8 +150,9 @@ local function anda(s, t)
     end
   end
   -- quase todos na parede por muito tempo: a conta não serve mais
+  if ex and r and r.x then r.x, r.y = r.x + cos(t) * s, r.y + sin(t) * s end
   X.ruim = math.max(0, (X.ruim or 0) + bate - s * .55)
-  local v = soma(); if v == 0 or X.ruim > 14 then refaz() elseif v < N * .55 then sorteia() end
+  local v = soma(); if v == 0 or X.ruim > (ex and 35 or 14) then refaz() elseif v < N * .55 then sorteia() end
 end
 -- o que o jogo mostra agora: nome da área e NPC parado que está selecionado
 -- distâncias que dá para medir até um NPC: interação e alcance das magias do personagem
@@ -162,12 +183,13 @@ local function ve(u)
   for k = 1, N do local p, ok = X.pp[k], nil; for _, q in ipairs(l) do local d = (p.x - q[1]) ^ 2 + (p.y - q[2]) ^ 2; if d >= a and d < b and math.abs(G.z[p.i] - q[3]) < dz then ok = true; break end end; if ok then t = t + p.p else p.p = p.p * .35 end end
   -- ninguém combina: recomeça em volta dele, se são poucos lugares e ele está perto
   if t < .03 then
-    if #l <= 3 and ate <= 31 then for k = 1, N do local q = l[(k - 1) % #l + 1]; volta(k, k, q[1], q[2], q[3], ate, 8) end; X.perto = #l == 1 or X.perto else for k = 1, N do X.pp[k].p = X.pp[k].p / .35 end end
+    if #l <= 3 and ate <= 31 and not (X.medido and X.perto) then for k = 1, N do local q = l[(k - 1) % #l + 1]; volta(k, k, q[1], q[2], q[3], ate, 8) end; X.perto = #l == 1 or X.perto else for k = 1, N do X.pp[k].p = X.pp[k].p / .35 end end
   elseif #l == 1 then X.perto = true end
   if soma() < N * .55 then sorteia() end
 end
 -- a área não é a que se pensava: o chão certo mais perto de onde estava; só depois a área inteira
 local function outra(a)
+  if X.medido and X.perto and r and r.x then return refaz() end
   if r and r.x and G.porArea then
     daArea(1, N, a); local l = G.porArea[a.id]; local o = {}
     for raio = 30, 90, 30 do
@@ -184,7 +206,8 @@ local function confere()
     for k = 1, N do local p = X.pp[k]; local c = a[G.a[p.i]] or 1; if c == 1 and (G.a[p.i] ~= 0 or not a.algum) then t = t + p.p end; p.p = p.p * c end
     -- na porta entre duas áreas o jogo demora um pouco a trocar o nome: só desiste depois de um tempo
     X.fora = a.algum and t < .03 and (X.fora or 0) + 1 or 0
-    if X.fora > 6 then X.fora = 0; outra(a) elseif soma() < N * .55 then sorteia() end
+    -- com o passo medido e o lugar já certo, um nome que não bate pesa pouco: pode ser falha do nosso mapa
+    if X.fora > (X.medido and X.perto and 40 or 6) then X.fora = 0; outra(a) elseif soma() < N * .55 then sorteia() end
   end
   ve("target"); ve("focus"); ve("pettarget"); for i = 1, 4 do ve("party" .. i .. "target") end
   -- elevador: quem está ao pé dele pode ter subido ou descido
@@ -227,20 +250,54 @@ end
 local PULA = { [1953] = { 20, 0 }, [100] = { 17, 0 }, [20252] = { 17, 0 }, [16979] = { 17, 0 }, [49376] = { 17, 0 }, [36554] = { 15, 0 }, [781] = { 14, math.pi } }
 local pula = {}; for id, v in pairs(PULA) do local n = GetSpellInfo(id); if n then pula[n] = v end end
 D.em("UNIT_SPELLCAST_SUCCEEDED", function(u, n)
-  local v = G and u == "player" and pula[n]; if not v then return end
+  local v = G and u == "player" and not X.medido and pula[n]; if not v then return end
   local t = (GetPlayerFacing() or 0) + v[2]
   for k = 1, N do local p = X.pp[k]; local q = v[1] * (.55 + .6 * rnd()); for _ = 1, fl(q / 1.5) do local a, b = p.x + cos(t) * 1.5, p.y + sin(t) * 1.5; local i = piso(a, b, G.z[p.i], 4.2, 14); if not i then break end; p.x, p.y, p.i = a, b, i end end
 end)
 
 -- ===== relógio =====
+-- o jogo diz a que distância está o último ping do minimapa: um ping ao entrar e a diferença entre duas leituras é
+-- quanto o jogador andou de verdade. Ideia vista no addon Advanced Maps, de Zugbonk (zugbonk.com).
+local DENTRO, FORA = { [0] = 300, 240, 180, 120, 80, 50 }, { [0] = 1400 / 3, 400, 1000 / 3, 800 / 3, 200, 400 / 3 } -- jardas que o minimapa mostra em cada zoom
+local L = { espera = 0 }; X.L = L
+local function cv(n) return tonumber(GetCVar and GetCVar(n) or "") end
+function X.pinga() if Minimap and Minimap.PingLocation and Minimap.GetPingPosition then L.viu, L.x, L.d, L.pede = nil, nil, nil, 3; pcall(Minimap.PingLocation, Minimap, 0, 0) end end
+D.em("MINIMAP_PING", function(u) L.x, L.espera = nil, .3; if not G then return end; L.viu = true end) -- ping novo, de qualquer um: a conta recomeça dele
+local function escala() L.d, L.x, L.af, L.as = nil, nil, 0, 0 end
+for _, e in ipairs({ "MINIMAP_UPDATE_ZOOM", "ZONE_CHANGED", "ZONE_CHANGED_INDOORS", "ZONE_CHANGED_NEW_AREA" }) do D.em(e, escala) end
+-- quanto andou desde a última leitura; nada = não dá para saber por aqui
+local function mede(dt, v)
+  if L.pede and not L.viu then L.pede = L.pede - dt; if L.pede < 0 then L.pede = nil; if not L.dois then X.pinga(); L.dois = true end end end
+  if L.espera > 0 then L.espera = L.espera - dt; return end
+  if not L.viu or cv("rotateMinimap") == 1 then L.x = nil; return end
+  local z, x, y = Minimap:GetZoom(), Minimap:GetPingPosition(); if not x or not y or not DENTRO[z] then L.x = nil; return end
+  if z ~= L.z then L.z = z; escala() end
+  if not L.d then local i, o = cv("minimapInsideZoom"), cv("minimapZoom"); if i ~= o then L.d = z == i and DENTRO[z] or z == o and FORA[z] or nil end end
+  local a, b = L.x, L.y; L.x, L.y = x, y; if not a then return end
+  local dx, dy = b - y, x - a; local f = sqrt(dx * dx + dy * dy)
+  -- a escala muda entre lugar coberto e aberto: a velocidade do personagem diz qual das duas vale
+  if v > 0 and f > 0 then
+    L.af, L.as = (L.af or 0) + f, (L.as or 0) + v * dt
+    if L.as > 2.5 then local e = L.as / L.af; L.af, L.as = 0, 0; if math.abs(e / DENTRO[z] - 1) < .12 then L.d = DENTRO[z] elseif math.abs(e / FORA[z] - 1) < .12 then L.d = FORA[z] end end
+  end
+  -- corre e a leitura não muda: parede, por um instante; depois disso o ping não está valendo
+  if v > 0 and f == 0 then L.para = (L.para or 0) + dt; if L.para > 4 then return end else L.para = 0 end
+  if L.d then return dx * L.d, dy * L.d, f * L.d end
+end
+
 local q = CreateFrame("Frame"); q:Hide()
+local ex
 local s, sx, sy, t1, t2 = 0, 0, 0, 0, 0
 local function passo(dt)
   local v = GetUnitSpeed and GetUnitSpeed("player") or 0
-  if v > 0 and GetPlayerFacing and not (UnitOnTaxi and UnitOnTaxi("player")) then local a = (GetPlayerFacing() or 0) + rumo(); sx, sy, s = sx + cos(a) * v * dt, sy + sin(a) * v * dt, s + v * dt end
+  local mx, my, md = mede(dt, v); if mx and ex == false and s > 0 or not mx and ex and s > 0 then anda(sqrt(sx * sx + sy * sy), math.atan2(sy, sx), ex); s, sx, sy = 0, 0, 0 end
+  ex = mx and true or false; X.medido = ex
+  if mx then if md > 6 and md > v * dt * 3 then salta(mx, my) elseif md > 0 then sx, sy, s = sx + mx, sy + my, s + md end
+  elseif v > 0 and GetPlayerFacing and not (UnitOnTaxi and UnitOnTaxi("player")) then local a = (GetPlayerFacing() or 0) + rumo(); sx, sy, s = sx + cos(a) * v * dt, sy + sin(a) * v * dt, s + v * dt end
   t1, t2 = t1 + dt, t2 + dt
-  if s > 1 or s > 0 and v == 0 then local d = sqrt(sx * sx + sy * sy); if d > .05 then anda(d, math.atan2(sy, sx)) end; s, sx, sy = 0, 0, 0 end
+  if s > 1 or s > 0 and v == 0 then local d = sqrt(sx * sx + sy * sy); if d > .05 then anda(d, math.atan2(sy, sx), ex) end; s, sx, sy = 0, 0, 0 end
   if t2 > .5 then t2 = 0; confere(); P.alaCerta() end
+  if X.refez and X.refez > 0 then X.refez = math.max(0, X.refez - dt / 40) end
   if t1 > .2 then t1 = 0; resume() end
 end
 q:SetScript("OnUpdate", function(_, dt) passo(dt > .5 and .5 or dt) end); X.passo = passo
@@ -281,7 +338,7 @@ D.em("PLAYER_ENTERING_WORLD", function()
   X.ala, X.teve = nil, nil; local l = fora and portas()
   if l then local antes = P.dentro; aAla(l[1][4]); if P.dentro ~= antes then P.chega(P.dentro, P.dif) end end -- todas as portas da lista são da mesma ala
   if fora then X.entrada(l) elseif t and t.m == d.m then volta(1, N, t.x, t.y, t.z, 6); X.perto = true else X.perdido() end
-  rua.t, convite = nil, nil; fora = nil; resume(); q:Show()
+  rua.t, convite = nil, nil; fora = nil; resume(); L.dois = nil; X.pinga(); q:Show()
 end)
 
 -- ===== para o mapa =====
@@ -289,6 +346,7 @@ function D.posAgora() return r end
 local function folha(d, x, y, z)
   for k, a in ipairs(d.a) do local t = a.i and D.posT[a.i]; if t and z >= t[5] and z < t[6] and y >= t[7] and y < t[8] then local u, v = t[1] + t[2] * y, t[3] + t[4] * x; if u > 0 and u < 1 and v > 0 and v < 1 then return k, u, v, math.abs(t[2]) end end end
 end
+X.folha = folha
 -- a dungeon tem posição calculada?
 function P.calcula(d) return d and not d.a[1].g and D.pos[d.m] and true or false end
 -- jardas até o caminho mais perto daquela dungeon

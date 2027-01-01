@@ -283,3 +283,11 @@ function CheckInteractDistance(u, n) return DIST and DIST <= (n == 2 and 11 or n
 function IsMouselooking() return false end
 for n, v in pairs({ UnitExists = function(u) return ALVO and ALVO[u] and true or false end, UnitIsPlayer = function() return false end, UnitIsDead = function() return false end, UnitAffectingCombat = function() return false end }) do _G[n] = _G[n] or v end
 local guid0 = UnitGUID; function UnitGUID(u) return ALVO and ALVO[u] or guid0 and guid0(u) end
+
+-- ping do minimapa: o jogo devolve onde ele está em relação ao jogador, em parte da largura que o minimapa mostra
+RX, RY, ABERTOZ = 0, 0, false
+local PX, PY, ZM = nil, nil, 1
+function Minimap:GetZoom() return ZM end
+function Minimap:PingLocation(x, y) if SEMPING then return end PX, PY = RX, RY evento("MINIMAP_PING", "player", x, y) end
+function PINGA(x, y) if SEMPING then return end PX, PY = x, y evento("MINIMAP_PING", "party1", 0, 0) end
+function Minimap:GetPingPosition() if not PX then return 0, 0 end local d = ABERTOZ and 400 or 240 return (RY - PY) / d, (PX - RX) / d end

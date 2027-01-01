@@ -40,7 +40,7 @@ OPCIONAIS (vem desligados; ligue em Opcoes > Dungeons e grupo)
 - Avisos de boss (dungeons e raids): diz o que fazer na hora do golpe, com barras de tempo. Nao precisa do DBM; se tu tiver
   o DBM, avisa so onde ele nao cobre. Os tempos sao aprendidos enquanto tu joga.
 - Avisar que nao posso agir: stun, fear, silence ou sheep em ti viram um aviso em ingles para a party, raid ou battleground.
- Posicoes e quests: AzerothCore (GPL). Loot: AtlasLoot e AzerothCore.
+ Posicoes e quests: AzerothCore (GPL). Loot: AtlasLoot e AzerothCore. Ideia do ping do minimapa: Advanced Maps, de Zugbonk (www.zugbonk.com).
 
 Em "Opcoes" da para trocar o idioma para ingles (English).
 

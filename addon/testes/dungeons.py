@@ -122,3 +122,9 @@ P.abreMapa(P.dentro,nil,false) X.perto=nil X.firme=0 rodar(.4) assert(TEM('proxi
 # clicou na ala errada sem querer: o nome da área traz de volta para a certa
 lua("""PORTA(429,'Feralas',-4028,126,nil,'dm-east') P.abreMapa(P.dentro,nil,false) P.X.ala=nil CLICA('North') rodar(.2) AREA='The Conservatory' for i=1,40 do P.X.passo(.3) end local n=0 for _,p in ipairs(P.X.pp) do if P.X.G.ar[P.X.G.a[p.i]] and P.X.G.ar[P.X.G.a[p.i]][1]=='the conservatory' then n=n+1 end end assert(n>200,'voltou '..n)""")
 print("ala errada ok")
+
+# ping do minimapa: o passo medido vale mais que tecla e velocidade; ping de colega não atrapalha; minimapa girando volta à conta
+lua("""PORTA(429,'Feralas',-4028,126,nil,'dm-east') local X=P.X assert(X.L.viu,'pingou ao entrar') RX,RY=0,0 X.pinga() for i=1,20 do X.passo(.05) end
+VELO=7 FACE=0 X.L.d=240 for i=1,10 do RY=RY+.35 X.passo(.05) end assert(X.medido,'mede') PINGA(50,50) X.passo(.05) assert(not X.medido,'ping novo: espera') for i=1,12 do RY=RY+.35 X.passo(.05) end assert(X.medido,'volta a medir')
+local gc=GetCVar GetCVar=function(n) if n=='rotateMinimap' then return '1' end return gc and gc(n) end X.passo(.05) assert(not X.medido,'girando') GetCVar=gc VELO=0""")
+print("ping ok")
