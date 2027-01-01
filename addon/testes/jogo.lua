@@ -50,7 +50,7 @@ function M:CreateFontString(n, cam) local t = novo("FontString", n, self); t.cam
 function M:SetTexture(a, g, b, al) if type(a) == "number" then self.tex = nil; self.cor = { a, g, b, al or 1 } else self.tex = a; self.cor = self.cor or { 1, 1, 1, 1 } end end
 function M:SetVertexColor(r, g, b, a) assert(r and g and b); self.cor = { r, g, b, a or 1 } end
 function M:GetStringWidth() local t=(self.txt or ''):gsub('|c%x%x%x%x%x%x%x%x',''):gsub('|r','') return #t*(self.tam or 11)*.52 end
-function M:SetTexCoord(a, b, c, d, e) self.uv = not e and { a, b, c, d } or nil end
+function M:SetTexCoord(a, b, c, d, ...) self.uv = not ... and { a, b, c, d } or nil; self.uv8 = ... and { a, b, c, d, ... } or nil end
 function M:SetDrawLayer(c) self.cam = c end
 function M:SetFont(f, t) assert(t and f); self.fonte = f; self.tam = t end
 function M:SetText(t) assert(t ~= nil or self.tipo == "GameTooltip" or true); local s = t == nil and "" or tostring(t); self.txt = s
@@ -266,3 +266,14 @@ UnitIsDeadOrGhost = function() return MORTO end
 UnitGUID = UnitGUID or function() return "0x0000000000000001" end
 ADDONS = {}
 local antes = IsAddOnLoaded; function IsAddOnLoaded(n) return ADDONS[n] or antes and antes(n) or nil end
+-- andar: teclas, velocidade, direção e área (Posicao.lua)
+for _, n in ipairs({ "MoveForward", "MoveBackward", "StrafeLeft", "StrafeRight", "TurnLeft", "TurnRight", "CameraOrSelectOrMove", "TurnOrAction", "MoveAndSteer" }) do _G[n .. "Start"] = function() end; _G[n .. "Stop"] = function() end end
+function ToggleAutoRun() end
+function GetUnitSpeed() return VELO or 0 end
+function GetPlayerFacing() return FACE or 1 end
+function GetSubZoneText() return AREA or "" end
+function GetMinimapZoneText() return AREA or "" end
+function CheckInteractDistance(u, n) return DIST and DIST <= (n == 2 and 11 or n == 3 and 10 or 28) end
+function IsMouselooking() return false end
+for n, v in pairs({ UnitExists = function(u) return ALVO and ALVO[u] and true or false end, UnitIsPlayer = function() return false end, UnitIsDead = function() return false end, UnitAffectingCombat = function() return false end }) do _G[n] = _G[n] or v end
+local guid0 = UnitGUID; function UnitGUID(u) return ALVO and ALVO[u] or guid0 and guid0(u) end

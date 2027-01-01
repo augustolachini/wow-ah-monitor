@@ -5,6 +5,7 @@ local TR = D.L
 local T, K, H = D.T, D.T.cor, D.T.hex
 local fl, fmt = math.floor, string.format
 local AGUA, OURO = { .16, .86, .95 }, { 1, .82, 0 }
+local FUNDO = { .05, .28, .72 }
 local IMG = "Interface\\AddOns\\dgfneer\\img\\"
 local EXP = { "Vanilla", "TBC", "Wrath" }
 local P = { porMapa = {}, porId = {}, porNpc = {} }; D.P = P
@@ -216,7 +217,8 @@ function P.mapa(pai, w, h)
   local anda = sobe:CreateTexture(nil, "OVERLAY"); anda:SetTexture(IMG .. "luz.tga"); anda:SetBlendMode("ADD"); anda:SetWidth(44); anda:SetHeight(44); anda:SetVertexColor(AGUA[1], AGUA[2], AGUA[3], 1)
   local miolo = sobe:CreateTexture(nil, "OVERLAY"); miolo:SetTexture(IMG .. "ponto.tga"); miolo:SetWidth(13); miolo:SetHeight(13); miolo:SetVertexColor(1, 1, 1, 1)
   local onda = sobe:CreateTexture(nil, "ARTWORK"); onda:SetTexture(IMG .. "luz.tga"); onda:SetBlendMode("ADD"); onda:SetVertexColor(OURO[1], OURO[2], OURO[3], 1)
-  local eu = sobe:CreateTexture(nil, "OVERLAY"); eu:SetTexture("Interface\\Minimap\\MinimapArrow"); eu:SetWidth(34); eu:SetHeight(34); eu:Hide()
+  local alto = CreateFrame("Frame", nil, corpo); alto:SetAllPoints(corpo); alto:SetFrameLevel(corpo:GetFrameLevel() + 7) -- a seta do jogador fica acima dos bosses
+  local eu = alto:CreateTexture(nil, "OVERLAY"); eu:SetTexture(IMG .. "eu.tga"); eu:SetWidth(36); eu:SetHeight(36); eu:Hide(); local halo = T.img(corpo, "bola", 40, { .2, .85, 1 }); halo:SetAlpha(.25); halo:Hide()
   local pinos, porta = {}, nil
   local function pino(i)
     local b = pinos[i]; if b then return b end
@@ -249,8 +251,8 @@ function P.mapa(pai, w, h)
     local a = d.a[self.andar]; self:Fundo(a.g, a.n, a.i)
     local n = 0
     if d.en1.a == self.andar then n = 1; poe(self, 1, d.en1[1], TR"Entrada", "", K.bom or { .2, .8, .45 }) end
-    -- o resto do caminho, bem apagado, para não perder a noção do todo
-    if self.tudo then for k = 1, d.nrota do local b = d.ordem[k]; if b ~= self.b then for _, s in ipairs(b.rt) do if s.a == self.andar then larga(s, 9, function(x, y) ponto(x, y, 4, { 1, .93, .75 }, .5) end) end end end end end
+    -- o caminho completo fica ao fundo, em outra cor e transparente; o trecho escolhido vai por cima
+    if not D.db.cfg.soTrecho then for k = 1, d.nrota do local b = d.ordem[k]; if b ~= self.b then for _, s in ipairs(b.rt) do if s.a == self.andar then larga(s, 5, function(x, y) ponto(x, y, 5, FUNDO, .42) end) end end end end end
     if self.b and self.b.rt then
       local base = 0
       for i, s in ipairs(self.b.rt) do
@@ -318,12 +320,13 @@ function P.mapa(pai, w, h)
   end)
   -- "tu está aqui": só nas dungeons em que o jogo tem mapa próprio (as de Wrath)
   local function seta(x, y)
-    local g = (GetPlayerFacing and GetPlayerFacing() or 0) + math.pi / 4; local s, c = math.sin(g) * .7071, math.cos(g) * .7071
+    local g = (GetPlayerFacing and GetPlayerFacing() or 0) + math.pi * .75; local s, c = math.sin(g) * .7071, math.cos(g) * .7071
     eu:SetTexCoord(.5 - s, .5 + c, .5 + c, .5 + s, .5 - c, .5 - s, .5 + s, .5 - c)
     eu:SetPoint("CENTER", corpo, "TOPLEFT", pos({ x, y })); eu:Show()
   end
   function m:Lugar(x, y) return pos({ x, y }) end
   function m:Eu()
+    halo:Hide(); if self.aoEu then self:aoEu() end
     if self.regiao then -- mapa de região: só se o jogador está nela
       if not GetMapInfo or WorldMapFrame and WorldMapFrame:IsShown() then return eu:Hide() end
       SetMapToCurrentZone(); local x, y = GetPlayerMapPosition("player")
@@ -332,6 +335,14 @@ function P.mapa(pai, w, h)
       return
     end
     local d, a = self.d, self.d and self.d.a[self.andar]
+    if P.calcula(d) then -- o jogo não diz: posição calculada (Posicao.lua)
+      local k, x, y, raio, c = P.pos(d); if not k or c < .4 then return eu:Hide() end
+      if k ~= self.andar then if not self.q and self.segue and self.noAndar ~= k then self.noAndar = k; self:Andar(k) end; if k ~= self.andar then return eu:Hide() end end
+      self.noAndar = k; seta(x, y)
+      -- o círculo é o tamanho da dúvida
+      local w = raio * 2.4 * iw; if w > 30 then halo:SetWidth(w); halo:SetHeight(w); halo:ClearAllPoints(); halo:SetPoint("CENTER", corpo, "TOPLEFT", pos({ x, y })); halo:Show() end
+      return
+    end
     if not a or not a.g or P.dentro ~= d or not GetPlayerMapPosition or WorldMapFrame and WorldMapFrame:IsShown() then return eu:Hide() end
     SetMapToCurrentZone(); local x, y = GetPlayerMapPosition("player"); local n = GetCurrentMapDungeonLevel and GetCurrentMapDungeonLevel() or 0
     if (x or 0) == 0 and (y or 0) == 0 then return eu:Hide() end
@@ -360,16 +371,29 @@ function P.painel(pai, w, mw, tx)
   q.ver = b(104, 78, TR"Ver caminho", function() if m.q then m:Para() else q.escolhe(m.b and m.b.rt and m.b or m.d.ordem[1]) end end, TR"A luz anda do ponto anterior até o boss escolhido.", "cheio")
   q.pro = b(74, 186, TR"Próximo", function() passo(1) end, TR"Vai para o próximo boss e mostra o caminho.")
   q.tud = b(132, 264, TR"Passear por todos", function() q.sel(m.d.ordem[1]); m:Tudo(m.d) end, TR"Mostra tudo, boss por boss, da entrada até o fim.")
-  q.int = b(132, 400, TR"Mostrar rota inteira", function() m.tudo = not m.tudo; q.int:Liga(m.tudo); m:Pinta() end, TR"Deixa o resto do caminho marcado bem claro no mapa.")
+  q.int = b(132, 400, TR"Mostrar rota inteira", function() D.db.cfg.soTrecho = not D.db.cfg.soTrecho or nil; q.int:Liga(not D.db.cfg.soTrecho); m:Pinta() end, TR"Deixa o caminho completo ao fundo, mais transparente.")
   q.rec = b(tx and w - 536 or 112, 536, TR"Limpar mortos", function(z)
     if not z.certo then z.certo = true; z:Texto(TR"Confirmar") else z.certo = nil; z:Texto(TR"Limpar mortos"); P.zera(m.d); q.escolhe(m.d.ordem[1]) end end, TR"Apaga os bosses mortos desta visita.")
-  q.rec:SetScript("OnHide", function(z) z.certo = nil; z:Texto(TR"Limpar mortos") end); q.int:Liga(false)
+  q.rec:SetScript("OnHide", function(z) z.certo = nil; z:Texto(TR"Limpar mortos") end); q.int:Liga(not D.db.cfg.soTrecho)
   -- legenda
   local lg = T.quadro(m, 10, 20, K.fundo, K.linha2, 7); lg:SetPoint("BOTTOMLEFT", m, "BOTTOMLEFT", 8, 8); lg:SetFrameLevel(m:GetFrameLevel() + 8); local lx = 8
   for _, c in ipairs({ { K.bom or { .2, .8, .45 }, TR"entrada" }, { { .55, .36, .08 }, "boss" }, { { .42, .28, .62 }, TR"opcional" }, { { .32, .32, .32 }, TR"morto" } }) do
     local p = T.img(lg, "ponto", 11, c[1]); p:SetPoint("LEFT", lg, "LEFT", lx, 0); local t = T.texto(lg, 11, K.txt); t:SetPoint("LEFT", lg, "LEFT", lx + 14, 0); t:SetText(c[2]); lx = lx + 14 + t:GetStringWidth() + 12
   end
   lg:SetWidth(lx - 2)
+  -- posição calculada: diz como está e deixa apontar no mapa
+  local ps = T.quadro(m, 10, 24, K.fundo, K.linha2, 7); ps:SetPoint("BOTTOMRIGHT", m, "BOTTOMRIGHT", -8, 8); ps:SetFrameLevel(m:GetFrameLevel() + 8); ps:Hide()
+  ps.t = T.texto(ps, 11, K.txt); ps.t:SetPoint("LEFT", ps, "LEFT", 8, 0)
+  local pega = CreateFrame("Button", nil, m); pega:SetAllPoints(m); pega:SetFrameLevel(m:GetFrameLevel() + 7); pega:Hide()
+  ps.b = T.botao(ps, 84, 20, TR"Estou aqui", function() if pega:IsShown() then pega:Hide() else m:Para(); pega:Show() end; m:Eu() end); ps.b:SetPoint("RIGHT", ps, "RIGHT", -2, 0); ps.b.dica = TR"Se a seta estiver no lugar errado: clique aqui e depois no ponto do mapa em que tu está."
+  pega:SetScript("OnClick", function(z) local x, y = GetCursorPosition(); local e = z:GetEffectiveScale(); x, y = (x / e - m:GetLeft() - 3) / (m.w - 6), (m:GetTop() - y / e - 3) / (m.h - 6); if P.aqui(m.d, m.andar, x, y) then z:Hide() else D.msg(TR"Clique em cima do chão da dungeon.") end; m:Eu() end)
+  pega:SetScript("OnHide", function(z) z:Hide() end)
+  function m:aoEu()
+    if not P.calcula(self.d) or not P.dentro or P.dentro.m ~= self.d.m then pega:Hide(); return ps:Hide() end
+    local k, _, _, _, c = P.pos(self.d)
+    local t = pega:IsShown() and TR"Clique no mapa, onde tu está" or k and c >= .4 and TR"Tua posição (calculada)" or TR"Procurando onde tu está: ande um pouco"
+    if ps.e ~= t then ps.e = t; ps.t:SetText(t); ps:SetWidth(ps.t:GetStringWidth() + 102) end; ps.b:Liga(pega:IsShown() and true or false); ps:Show()
+  end
   local cx = tx or q
   q.tit = T.texto(cx, 15, K.acento, "LEFT", tx and tx:GetWidth() - 20 or w - 250); q.tit:SetPoint("TOPLEFT", cx, "TOPLEFT", tx and 11 or 0, tx and -10 or y - 33)
   q.txt = T.texto(cx, 12, K.txt, "LEFT", tx and tx:GetWidth() - 20 or w); q.txt:SetPoint("TOPLEFT", cx, "TOPLEFT", tx and 11 or 0, tx and -30 or y - 53)
@@ -396,7 +420,7 @@ function P.painel(pai, w, mw, tx)
     end
   end
   function q.Abre(d, b, anda)
-    b = b or P.proximo(d) or d.ordem[1]; m.tudo = m.tudo or nil; q.sel(b)
+    b = b or P.proximo(d) or d.ordem[1]; q.int:Liga(not D.db.cfg.soTrecho); q.sel(b)
     if anda and b.rt then m:Ir(d, b) else m:Mostra(d, b.rt and b or nil) end
   end
   return q
@@ -619,6 +643,7 @@ local function montaJ()
   local mj = T.botao(J, 104, 26, TR"Mapa do jogo", function() P.doJogo() end); mj:SetPoint("RIGHT", x, "LEFT", -6, 0); mj.dica = TR"Devolve a tecla do mapa ao jogo até tu sair daqui. Lá tem um botão dgfneer para voltar a este."
   local tu = T.botao(J, 120, 26, TR"Loot e quests", function() local d = J.d; J:Hide(); D.dungeon(d, J.pn.b) end); tu:SetPoint("RIGHT", mj, "LEFT", -6, 0); tu.dica = TR"Abre a janela do dgfneer com o loot e as quests daqui."
   J.alas = {}
+  J:SetScript("OnUpdate", function(z, dt) z.ct = (z.ct or 0) + dt; if z.ct > 1 then z.ct = 0; local d = P.alaCerta and P.alaCerta(); if d then P.abreMapa(d) end end end)
   J.pn = P.painel(J, 720, 720); J.pn:SetHeight(600); J.pn:SetPoint("TOPLEFT", J, "TOPLEFT", 14, -56)
   table.insert(UISpecialFrames, "dgfneerMapa")
 end
@@ -634,7 +659,7 @@ P.ala = {}
 function P.abreMapa(d, b, anda)
   if not J then montaJ() end
   J.d = d; J.t:SetText(d.n); local qual = #P.porMapa[d.m] > 1 and not P.ala[d.m]
-  J.s:SetText(qual and "|cffffd100" .. TR"Em qual parte tu está? Escolha nos botões em cima do mapa.|r" or TR"Nível " .. faixa(d) .. "  ·  " .. d.nrota .. TR" bosses no caminho" .. (d.a[1].g and "" or "  ·  " .. TR"o jogo não informa a tua posição aqui")); if qual then anda = false end; J:Show(); alas(d); J.pn.m.noAndar = nil; J.pn.Abre(d, b, anda ~= false)
+  J.s:SetText(qual and "|cffffd100" .. TR"Em qual parte tu está? Escolha nos botões em cima do mapa.|r" or TR"Nível " .. faixa(d) .. "  ·  " .. d.nrota .. TR" bosses no caminho"); if qual then anda = false end; J:Show(); alas(d); J.pn.m.noAndar = nil; J.pn.Abre(d, b, anda ~= false)
 end
 -- só devolve a tecla: abrir o mapa do jogo por aqui faria o jogo bloquear ações dele no combate
 function P.doJogo()

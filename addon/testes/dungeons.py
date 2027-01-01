@@ -83,3 +83,19 @@ lua("""dgfneerMapa:Hide() NS.abrir('vender') assert(TEM('Meu ouro') and ACHA('Me
 tela("d8-vender"); lua("CLICA('Personagem') rodar(.5)"); tela("d9-personagem"); lua("NS.abrir('opcoes')"); tela("d10-opcoes")
 lua("CLICA('Dungeons e grupo') assert(TEM('Mapa do dgfneer (dungeons e raids)'))")
 lua("NS.abrir('dungeons') AuctionFrame:Show() evento('AUCTION_HOUSE_SHOW') rodar(1) assert(NS.aberta=='vender','a AH abre na parte dela')")
+
+# 9. posição calculada no mapa do M: seta, texto, "Estou aqui" e caminho completo ao fundo
+lua("""INSTANCIA={'Kalimdor','none'} evento('PLAYER_ENTERING_WORLD') for n,m in pairs(NS.dgMapa) do if m==230 then INSTANCIA={n,'party',1} end end evento('PLAYER_ENTERING_WORLD') assert(P.dentro.id=='blackrock-depths')
+P.abreMapa(P.dentro,P.dentro.ordem[3],false) rodar(.5) assert(TEM('Tua posição (calculada)'),'na porta já sabe') local k,u,v=P.pos(P.dentro) local e=P.dentro.en1[1] assert(math.abs(u-e[1])<.02 and math.abs(v-e[2])<.02,'entrada')""")
+lua("NS.P.X.perdido() rodar(.5) assert(TEM('Procurando onde tu está'))")
+lua("""CLICA('Estou aqui') rodar(.2) assert(TEM('Clique no mapa')) local m=dgfneerMapa.pn.m PEGA=nil for _,f in ipairs(TODOS) do if f.tipo=='Button' and f.scr.OnHide and f.scr.OnClick and not f.t and f:IsVisible() then PEGA=f end end assert(PEGA)
+local al=P.dentro.ordem[8].rt al=al[#al] local p=al[math.floor(#al/2)] m.GetLeft=function() return 100 end m.GetTop=function() return 700 end GetCursorPosition=function() return m:GetLeft()+3+p[1]*(m.w-6), m:GetTop()-3-p[2]*(m.h-6) end PEGA.scr.OnClick(PEGA) rodar(.5)
+assert(not PEGA:IsShown() and TEM('Tua posição (calculada)')) local k,u,v=P.pos(P.dentro) assert(math.abs(u-p[1])<.02 and math.abs(v-p[2])<.03,'apontou') P.abreMapa(P.dentro,P.dentro.ordem[8],false) FACE=5.5 rodar(.5)"""); tela("p1-posicao")
+lua("CLICA('Mostrar rota inteira') rodar(.2) assert(NS.db.cfg.soTrecho) CLICA('Mostrar rota inteira') assert(not NS.db.cfg.soTrecho)")
+lua("NS.P.X.perdido() rodar(.5)"); tela("p2-procurando"); print("posição ok")
+# a ponta da seta segue o jogador: norte = cima, oeste = esquerda
+lua("""P.abreMapa(P.dentro,P.dentro.ordem[1],false) P.X.entrada() local eu for _,f in ipairs(TODOS) do if type(f.tex)=='string' and f.tex:find('eu.tga',1,true) then eu=f end end assert(eu,'sem seta')
+for _,c in ipairs({{0,0,1},{math.pi/2,-1,0},{math.pi,0,-1},{math.pi*1.5,1,0}}) do FACE=c[1] rodar(.4) local t=assert(eu.uv8) -- cantos na tela: UL LL UR LR
+ local dx,dy,n=0,0,0 for i,p in ipairs({{-1,1},{-1,-1},{1,1},{1,-1}}) do if t[i*2]<.1 then dx,dy,n=dx+p[1],dy+p[2],n+1 end end
+ assert(n==2 and dx/2==c[2] and dy/2==c[3],'giro '..c[1]..' '..dx..' '..dy) end""")
+print("giro ok")

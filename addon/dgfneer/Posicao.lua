@@ -1,0 +1,233 @@
+-- Onde o jogador está nas dungeons em que o jogo não informa (todas as de vanilla e TBC).
+-- Soma os passos (velocidade, direção, teclas) em muitos palpites ao mesmo tempo; os que atravessariam parede, ou que
+-- não batem com o nome da área e com os NPCs vistos de perto, perdem força. Os que sobram dizem onde ele está.
+local _, D = ...
+local P = D.P
+local fl, sqrt, rnd, cos, sin = math.floor, math.sqrt, math.random, math.cos, math.sin
+local N, ALF = 220, {}
+do local k = 0; for c = 35, 126 do if c ~= 92 then ALF[c] = k; k = k + 1 end end end
+local X = { pp = {} }; P.X = X
+local G, atual, r -- chão da dungeon; palpites; resumo do que se sabe
+
+-- ===== chão =====
+local function abre(m)
+  local d = D.pos[m]; if not d then return end
+  local g = { m = m, x = d.x, y = d.y, c = d.c, w = d.w, h = d.h, ar = {}, pri = {}, pro = {}, z = {}, a = {}, cel = {}, e = d.e, n = d.n, l = d.l, porArea = {} }
+  for i, n in ipairs(d.ar) do g.ar[n:lower()] = i end
+  local s, i, n, c, b = d.s, 1, #d.s, 0, string.byte
+  local pri, pro, z, a, cel, q = g.pri, g.pro, g.z, g.a, g.cel, 0
+  while i <= n do
+    local v = ALF[b(s, i)]
+    if v == 90 then c = c + ALF[b(s, i + 1)] * 90; i = i + 2
+    else
+      c = c + v; local ar, h, t = ALF[b(s, i + 1)], ALF[b(s, i + 2)] * 91 + ALF[b(s, i + 3)], ALF[b(s, i + 4)]; i = i + 5
+      local k = c
+      q = q + 1; z[q], a[q], cel[q], pro[q], pri[k] = h + d.z, ar, k, pri[k], q
+      while t > 0 do
+        local u = ALF[b(s, i)]; i = i + 1; local dz = fl(u / 10) - 4
+        for _ = 1, u % 10 + 1 do h = h + dz; k = k + 1; q = q + 1; z[q], a[q], cel[q], pro[q], pri[k] = h + d.z, ar, k, pri[k], q; t = t - 1 end
+      end
+    end
+  end
+  g.q = q; return g
+end
+local VX, VY = { 0, 1, -1, 0, 0 }, { 0, 0, 0, 1, -1 }
+-- o chão mais perto da altura z naquele ponto; perto de parede aceita a casa ao lado
+local function piso(x, y, z, sobe, desce, so)
+  local cx, cy = fl((x - G.x) / G.c), fl((y - G.y) / G.c)
+  for v = 1, so and 1 or 5 do
+    local a, b = cx + VX[v], cy + VY[v]
+    if a >= 0 and b >= 0 and a < G.w and b < G.h then
+      local i, m, mi = G.pri[b * G.w + a], 1e9, nil
+      while i do local d = G.z[i] - z; if d <= sobe and -d <= desce then if d < 0 then d = -d end; if d < m then m, mi = d, i end end; i = G.pro[i] end
+      if mi then return mi end
+    end
+  end
+end
+local function lugar(i) local c = G.cel[i]; return G.x + (c % G.w + rnd()) * G.c, G.y + (fl(c / G.w) + rnd()) * G.c end
+
+-- ===== palpites =====
+local function novo(p, i, x, y) if not x then x, y = lugar(i) end; p.x, p.y, p.i, p.k, p.v = x, y, i, 1 + (rnd() + rnd() - 1) * .07, (rnd() + rnd() - 1) * .05 end
+local function gauss() return (rnd() + rnd() + rnd() - 1.5) * 2 end
+-- espalha de..ate em volta de um ponto
+local function volta(de, ate, x, y, z, raio, dz)
+  for k = de, ate do
+    local p, i, a, b = X.pp[k] or {}, nil, nil, nil; X.pp[k] = p
+    for _ = 1, 25 do local t, q = rnd() * 6.2832, raio * sqrt(rnd()); a, b = x + cos(t) * q, y + sin(t) * q; i = piso(a, b, z, dz or 6, dz or 6); if i then break end end
+    i = i or piso(x, y, z, 40, 40); if i then novo(p, i, a, b) else novo(p, rnd(G.q)) end; p.p = 1 / N
+  end
+end
+local function daArea(de, ate, a)
+  local l = G.porArea[a]; if not l then l = {}; for i = 1, G.q do if G.a[i] == a then l[#l + 1] = i end end; G.porArea[a] = l end
+  for k = de, ate do local p = X.pp[k] or {}; X.pp[k] = p; novo(p, #l > 0 and l[rnd(#l)] or rnd(G.q)); p.p = 1 / N end
+end
+local function todo(de, ate) for k = de, ate do local p = X.pp[k] or {}; X.pp[k] = p; novo(p, rnd(G.q)); p.p = 1 / N end end
+local function area()
+  for _, f in ipairs({ GetSubZoneText, GetMinimapZoneText }) do local s = f and f(); local a = s and G.ar[s:lower():match("^%s*(.-)%s*$")]; if a then return a end end
+end
+-- entrou pela porta: está numa das entradas
+function X.entrada() local n = #G.e; for k = 1, N do local e = G.e[(k - 1) % n + 1]; volta(k, k, e[1], e[2], e[3], 5, 12) end; X.perto, X.ruim = true, 0 end
+-- não faz ideia: a área que o jogo diz, ou a dungeon toda
+function X.perdido() X.perto, X.ruim, X.firme = nil, 0, 0; local a = area(); if a then daArea(1, N, a) else todo(1, N) end end
+-- perdeu o rumo (elevador, teleporte): metade perto de onde estava, metade na área ou em todo lugar
+local function refaz()
+  X.ruim, X.perto, X.firme = 0, nil, 0; local a = area(); local e, m = r, 0
+  if e and e.x then m = fl(N / 2); volta(1, m, e.x, e.y, e.z, 40, 60) end
+  if a then daArea(m + 1, N, a) else todo(m + 1, N) end
+end
+
+local function soma(f) -- pesos que somam 1; devolve quantos palpites ainda valem
+  local t = 0; for k = 1, N do t = t + X.pp[k].p end
+  if t < 1e-12 then return 0 end
+  local q = 0; for k = 1, N do local p = X.pp[k]; p.p = p.p / t; q = q + p.p * p.p end
+  return 1 / q
+end
+local function sorteia() -- os fortes se repetem, os fracos somem
+  local o, u, c, j = {}, rnd() / N, X.pp[1].p, 1
+  for k = 1, N do
+    local a = u + (k - 1) / N; while a > c and j < N do j = j + 1; c = c + X.pp[j].p end
+    local p = X.pp[j]; o[k] = { x = p.x + gauss() * .35, y = p.y + gauss() * .35, i = p.i, k = p.k + gauss() * .006, v = p.v + gauss() * .006, p = 1 / N }
+  end
+  X.pp = o
+end
+-- anda s jardas na direção t
+local function anda(s, t)
+  local bate = 0
+  for k = 1, N do
+    local p = X.pp[k]; local a, q = t + p.v + gauss() * .035, s * p.k * (1 + gauss() * .03)
+    local n = math.ceil(q / 1.6); local dx, dy = cos(a) * q / n, sin(a) * q / n
+    for _ = 1, n do
+      local z = G.z[p.i]; local i = piso(p.x + dx, p.y + dy, z, 4.2, 5)
+      if not i then i = piso(p.x + dx, p.y + dy, z, 0, 16); if i then p.p = p.p * .3 end end -- cair de um andar para outro é raro
+      if i then p.x, p.y, p.i = p.x + dx, p.y + dy, i
+      else
+        bate = bate + p.p * q / n
+        -- encosta na parede e desliza
+        i = piso(p.x + dx, p.y, z, 4.2, 5); if i then p.x, p.i = p.x + dx, i else i = piso(p.x, p.y + dy, z, 4.2, 5); if i then p.y, p.i = p.y + dy, i end end
+        p.p = p.p * .62 ^ (q / n)
+      end
+    end
+  end
+  -- quase todos na parede por muito tempo: a conta não serve mais
+  X.ruim = math.max(0, (X.ruim or 0) + bate - s * .55)
+  local v = soma(); if v == 0 or X.ruim > 14 then refaz() elseif v < N * .55 then sorteia() end
+end
+-- o que o jogo mostra agora: nome da área e NPC parado que está selecionado
+local function npc(u)
+  if not UnitExists(u) or UnitIsPlayer(u) or UnitIsDead(u) or UnitAffectingCombat(u) or not CheckInteractDistance then return end
+  local id = tonumber((UnitGUID(u) or ""):sub(-12, -7), 16); local s = id and G.n[id]; if not s then return end
+  local d = CheckInteractDistance(u, 2) and 13 or CheckInteractDistance(u, 4) and 31; if d then return s, d end
+end
+local function ve(u)
+  local s, d = npc(u); if not s then return end
+  local l, t = {}, 0; for x, y, z in s:gmatch("(%-?%d+),(%-?%d+),(%-?%d+)") do l[#l + 1] = { tonumber(x), tonumber(y), tonumber(z) } end
+  for k = 1, N do local p, ok = X.pp[k], nil; for _, q in ipairs(l) do if (p.x - q[1]) ^ 2 + (p.y - q[2]) ^ 2 < (d + 3) ^ 2 and math.abs(G.z[p.i] - q[3]) < 14 then ok = true end end; if ok then t = t + p.p else p.p = p.p * .25 end end
+  if t < .03 then for k = 1, N do local q = l[(k - 1) % #l + 1]; volta(k, k, q[1], q[2], q[3], d, 8) end end
+  X.perto = true; if soma() < N * .55 then sorteia() end
+end
+local function confere()
+  local a = area()
+  if a then
+    local t = 0
+    for k = 1, N do local p = X.pp[k]; local b = G.a[p.i]; if b == a then t = t + p.p elseif b == 0 then p.p = p.p * .88 else p.p = p.p * .6 end end
+    -- na porta entre duas áreas o jogo demora um pouco a trocar o nome: só desiste depois de um tempo
+    X.fora = t < .03 and (X.fora or 0) + 1 or 0
+    if X.fora > 6 then X.fora = 0; daArea(1, N, a) elseif soma() < N * .55 then sorteia() end
+  end
+  ve("target")
+  -- elevador: quem está ao pé dele pode ter subido ou descido
+  for _, l in ipairs(G.l) do for k = 1, N do local p = X.pp[k]; if (p.x - l[1]) ^ 2 + (p.y - l[2]) ^ 2 < 100 and rnd() < .06 then
+    local z = G.z[p.i]; local w = math.abs(z - l[3]) < 9 and l[4] or math.abs(z - l[4]) < 9 and l[3]; local i = w and piso(p.x, p.y, w, 9, 9) or w and piso(l[1], l[2], w, 9, 9)
+    if i then p.i = i; if not piso(p.x, p.y, w, 9, 9) then p.x, p.y = l[1], l[2] end end end end end
+end
+-- o grupo mais forte de palpites
+local function resume()
+  local g, mp, mk = {}, 0, nil
+  for k = 1, N do local p = X.pp[k]; local z = G.z[p.i]; local c = fl(p.x / 12) * 1e8 + fl(p.y / 12) * 1e3 + fl(z / 9); local v = g[c]; if not v then v = { 0, 0, 0, 0 }; g[c] = v end
+    v[1], v[2], v[3], v[4] = v[1] + p.p, v[2] + p.p * p.x, v[3] + p.p * p.y, v[4] + p.p * z; if v[1] > mp then mp, mk = v[1], v end end
+  if not mk then return end
+  local x, y, z = mk[2] / mk[1], mk[3] / mk[1], mk[4] / mk[1]; local s, sx, sy, sz, sq = 0, 0, 0, 0, 0
+  for _ = 1, 2 do
+    s, sx, sy, sz, sq = 0, 0, 0, 0, 0
+    for k = 1, N do local p = X.pp[k]; local h = G.z[p.i]; local q = (p.x - x) ^ 2 + (p.y - y) ^ 2; if q < 625 and math.abs(h - z) < 10 then s, sx, sy, sz, sq = s + p.p, sx + p.p * p.x, sy + p.p * p.y, sz + p.p * h, sq + p.p * q end end
+    if s <= 0 then return end; x, y, z = sx / s, sy / s, sz / s
+  end
+  r = r or {}; r.x, r.y, r.z, r.c, r.raio = x, y, z, s, sqrt(sq / s)
+  -- começou sem saber: só confia depois de alguns segundos andando com quase todos os palpites juntos
+  if not X.perto then X.firme = s > .85 and (X.firme or 0) + (GetUnitSpeed("player") > 0 and 1 or 0) or 0; if X.firme > 20 then X.perto = true end end
+  if s > .5 and X.perto then local t = D.db.dgPos or {}; D.db.dgPos = t; t.m, t.x, t.y, t.z = G.m, fl(x), fl(y), fl(z) end
+end
+
+-- ===== para que lado anda =====
+local tec = {}
+local function liga(n, k) if _G[n .. "Start"] and _G[n .. "Stop"] then hooksecurefunc(n .. "Start", function() tec[k] = true; if k == "f" or k == "t" then tec.auto = nil end end); hooksecurefunc(n .. "Stop", function() tec[k] = nil end) end end
+for n, k in pairs({ MoveForward = "f", MoveBackward = "t", StrafeLeft = "e", StrafeRight = "d", TurnLeft = "ge", TurnRight = "gd", CameraOrSelectOrMove = "m1", TurnOrAction = "m2", MoveAndSteer = "f2" }) do liga(n, k) end
+if ToggleAutoRun then hooksecurefunc("ToggleAutoRun", function() tec.auto = not tec.auto end) end
+local function rumo()
+  local olha = IsMouselooking and IsMouselooking()
+  local f = ((tec.f or tec.f2 or tec.auto or tec.m1 and tec.m2) and 1 or 0) - (tec.t and 1 or 0)
+  local e = ((tec.e or olha and tec.ge) and 1 or 0) - ((tec.d or olha and tec.gd) and 1 or 0)
+  if f == 0 and e == 0 then f = 1 end -- seguindo alguém
+  return math.atan2(e, f)
+end
+-- magias que mudam de lugar num instante
+local PULA = { [1953] = { 20, 0 }, [100] = { 17, 0 }, [20252] = { 17, 0 }, [16979] = { 17, 0 }, [49376] = { 17, 0 }, [36554] = { 15, 0 }, [781] = { 14, math.pi } }
+local pula = {}; for id, v in pairs(PULA) do local n = GetSpellInfo(id); if n then pula[n] = v end end
+D.em("UNIT_SPELLCAST_SUCCEEDED", function(u, n)
+  local v = G and u == "player" and pula[n]; if not v then return end
+  local t = (GetPlayerFacing() or 0) + v[2]
+  for k = 1, N do local p = X.pp[k]; local q = v[1] * (.55 + .6 * rnd()); for _ = 1, fl(q / 1.5) do local a, b = p.x + cos(t) * 1.5, p.y + sin(t) * 1.5; local i = piso(a, b, G.z[p.i], 4.2, 14); if not i then break end; p.x, p.y, p.i = a, b, i end end
+end)
+
+-- ===== relógio =====
+local q = CreateFrame("Frame"); q:Hide()
+local s, sx, sy, t1, t2 = 0, 0, 0, 0, 0
+local function passo(dt)
+  local v = GetUnitSpeed and GetUnitSpeed("player") or 0
+  if v > 0 and GetPlayerFacing and not (UnitOnTaxi and UnitOnTaxi("player")) then local a = (GetPlayerFacing() or 0) + rumo(); sx, sy, s = sx + cos(a) * v * dt, sy + sin(a) * v * dt, s + v * dt end
+  t1, t2 = t1 + dt, t2 + dt
+  if s > 1 or s > 0 and v == 0 then local d = sqrt(sx * sx + sy * sy); if d > .05 then anda(d, math.atan2(sy, sx)) end; s, sx, sy = 0, 0, 0 end
+  if t2 > .5 then t2 = 0; confere() end
+  if t1 > .2 then t1 = 0; resume() end
+end
+q:SetScript("OnUpdate", function(_, dt) passo(dt > .5 and .5 or dt) end); X.passo = passo
+D.em("UPDATE_MOUSEOVER_UNIT", function() if G then ve("mouseover") end end)
+D.em("PLAYER_TARGET_CHANGED", function() if G then ve("target") end end)
+
+local fora -- já esteve fora da dungeon desde que abriu o jogo: a próxima entrada é pela porta
+D.em("PLAYER_ENTERING_WORLD", function()
+  if not D.db then return end
+  local d = P.dentro; s, sx, sy = 0, 0, 0
+  if not d then fora = true; G, r = nil, nil; X.pp = {}; q:Hide(); return end
+  if not D.pos[d.m] then G, r = nil, nil; q:Hide(); return end
+  if not G or G.m ~= d.m then G = abre(d.m) end
+  r = nil; X.G = G; local t = D.db.dgPos
+  if fora then X.entrada() elseif t and t.m == d.m then volta(1, N, t.x, t.y, t.z, 6); X.perto = true else X.perdido() end
+  fora = nil; resume(); q:Show()
+end)
+
+-- ===== para o mapa =====
+function D.posAgora() return r end
+local function folha(d, x, y, z)
+  for k, a in ipairs(d.a) do local t = a.i and D.posT[a.i]; if t and z >= t[5] and z < t[6] and y >= t[7] and y < t[8] then local u, v = t[1] + t[2] * y, t[3] + t[4] * x; if u > 0 and u < 1 and v > 0 and v < 1 then return k, u, v, math.abs(t[2]) end end end
+end
+-- a dungeon tem posição calculada?
+function P.calcula(d) return d and not d.a[1].g and D.pos[d.m] and true or false end
+-- andar, x, y, raio (em parte da largura do mapa), certeza de 0 a 1
+function P.pos(d)
+  if not G or not r or not r.x or not P.dentro or d.m ~= G.m then return end
+  local k, u, v, e = folha(d, r.x, r.y, r.z); if k then return k, u, v, math.max(3, r.raio) * e, X.perto and r.c or 0 end
+end
+-- dungeon com alas: descobre em qual está
+function P.alaCerta()
+  local d = P.dentro; if not d or not G or not r or not r.x or r.c < .8 or not X.perto or P.ala[d.m] or #P.porMapa[d.m] < 2 or folha(d, r.x, r.y, r.z) then return end
+  for _, z in ipairs(P.porMapa[d.m]) do if folha(z, r.x, r.y, r.z) then P.dentro = z; P.ala[d.m] = z.id; return z end end
+end
+-- "Estou aqui": a pessoa aponta no mapa
+function P.aqui(d, k, u, v)
+  local t = G and d.m == G.m and D.posT[d.a[k].i or ""]; if not t then return end
+  local y, x = (u - t[1]) / t[2], (v - t[3]) / t[4]; local l = {}
+  for i = 1, G.q do local z = G.z[i]; if z >= t[5] and z < t[6] then local c = G.cel[i]; local a, b = G.x + (c % G.w + .5) * G.c, G.y + (fl(c / G.w) + .5) * G.c; if (a - x) ^ 2 + (b - y) ^ 2 < 144 then l[#l + 1] = i end end end
+  if #l == 0 then return end
+  for n = 1, N do novo(X.pp[n], l[rnd(#l)]); X.pp[n].p = 1 / N end; X.ruim, X.fora, X.perto = 0, 0, true; r = nil; resume(); return true
+end

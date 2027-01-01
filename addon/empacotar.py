@@ -28,6 +28,9 @@ No alto da janela ficam as partes: Auction House, Dungeons e Raids, Personagem e
 DUNGEONS E RAIDS
 Todas as 58 dungeons e as 23 raids de vanilla, TBC e Wrath: mapa com o caminho ate cada boss (clique no boss e a luz anda ate ele),
 como matar, loot, quests que faltam e como chegar na entrada. Dentro da dungeon, aperte M: abre o nosso mapa.
+A seta amarela e tu. O caminho inteiro fica ao fundo, em azul; o trecho ate o boss escolhido fica por cima.
+Nas dungeons de vanilla e TBC o jogo nao informa a posicao: o dgfneer calcula pelo teu movimento. Se a seta sair do
+lugar, clique em "Estou aqui" e depois no ponto certo do mapa.
 O botao "Mapa do jogo" volta ao mapa normal.
 
 Em Dungeons, clique em "Onde melhorar": mostra as dungeons ate 10 niveis acima ou abaixo do teu com peca melhor do que a tua.
