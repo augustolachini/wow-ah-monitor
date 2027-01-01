@@ -63,7 +63,7 @@ bw.acao = true; bw.dica = TR"Abre a tela para escanear a AH."
 -- ordem do menu: os quatro de todo dia em destaque; embaixo do risco, o resto. 
 local MENU = { ah = 1, vender = 2, meus = 3, bids = 4, giro = 5, oport = 6, comprar = 7, oficina = 8, listas = 9, scan = 10 }
 -- o dgfneer tem três partes, escolhidas no alto. Só a da Auction House tem menu ao lado; as outras usam a janela inteira
-local PARTES = { { "ah", "Auction House", "ic_ah", 132 }, { "dungeons", "Dungeons", "ic_dungeons", 112 }, { "perfil", TR"Personagem", "ic_perfil", 116 } }
+local PARTES = { { "ah", "Auction House", "ic_ah", 122 }, { "dungeons", TR"Dungeons e Raids", "ic_dungeons", 134 }, { "perfil", TR"Personagem", "ic_perfil", 104 } }
 local SEC, ultima, pts = { dungeons = "dungeons", perfil = "perfil", opcoes = "opcoes" }, {}, {}
 function D.parte(id) return SEC[id or D.aberta or "ah"] or "ah" end
 do local x = 306
@@ -128,12 +128,19 @@ D.quer("scan", function() if J:IsShown() then D.cabeca() end end)
 D.quer("precos", atual)
 
 -- o que foi escrito antes de saber o idioma
+-- cada botão do tamanho do próprio texto, com a mesma folga dos dois lados, nos dois idiomas
+local function larguras()
+  local x = 306
+  for _, p in ipairs(PARTES) do local b = pts[p[1]]; local w = math.ceil(b.t:GetStringWidth()); w = w > 20 and 30 + w + 12 or p[4]; b:SetWidth(w); b:ClearAllPoints(); b:SetPoint("LEFT", faixa, "LEFT", x, 0); x = x + w + 6 end
+  pts.opcoes:ClearAllPoints(); pts.opcoes:SetPoint("LEFT", faixa, "LEFT", x, 0)
+end
 D.quer("pronto", function()
-  if not D.db.cfg.en then return end
+  if not D.db.cfg.en then return larguras() end
   ct1:SetText(D.L(ct1:GetText()))
   for _, b in ipairs({ orig, bw }) do b:Texto(D.L(b.t:GetText())) end
   for id, b in pairs(bts) do b:Texto(D.L(D.telas[id].menu)) end
   for _, b in pairs(pts) do b:Texto(D.L(b.t:GetText())) end
+  larguras()
 end)
 
 -- com o dgfneer aberto, a janela original some (fechar de verdade encerraria a conversa com o leiloeiro)

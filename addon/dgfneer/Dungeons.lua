@@ -34,7 +34,7 @@ end
 local TIPO = D.tab({ r = TR"raro", h = TR"só heroic", e = TR"evento", o = TR"opcional", s = TR"sorteado" })
 function P.tipo(b) return b.f and TIPO[b.f] or not b.rt and TIPO.o or nil end
 -- dica: códigos curtos que servem para os dois idiomas; "T" traz o texto pronto
-local DICA = D.tab({ I = TR"Interrompa %s.", F = TR"Saia de cima de %s.", B = TR"Tank vira o boss de costas para o grupo (%s).", R = TR"Afaste-se no %s.", L = TR"Esconda-se atrás de uma parede no %s.",
+local DICA = D.tab({ I = TR"Interrompa %s.", F = TR"Saia de cima de %s.", B = TR"Tank vira o boss de costas para o grupo (%s).", R = TR"Afaste-se no %s.", L = TR"Esconda-se atrás de uma parede no %s.", V = TR"Esconda-se atrás do bloco de gelo no %s.", W = TR"Entre num Black Hole no %s.",
   A = TR"Mate primeiro os ajudantes (%s).", K = TR"Mate primeiro: %s.", D = TR"Tire %s com dispel.", E = TR"Fiquem espalhados por causa de %s.", J = TR"Fiquem juntos no %s.", C = TR"Cuidado com o medo de %s.",
   H = TR"Cure o tank com força no %s.", P = TR"Pare de bater durante %s.", G = TR"Tank de costas para a parede: %s empurra.", N = TR"Luta simples: tank segura e o grupo bate." })
 function P.dicas(b)
@@ -42,7 +42,7 @@ function P.dicas(b)
   for x in (b.d .. ";"):gmatch("([^;]+);") do
     local c, t = x:match("^(%u):?(.*)$")
     if c == "T" then local pt, en = t:match("^(.-)|(.*)$"); table.insert(o, 1, D.db.cfg.en and en or pt or t)
-    elseif c then o[#o + 1] = (DICA[c]:gsub("%%s", function() return t end)) end
+    elseif c then local pt, en = t:match("^(.-)|(.*)$"); t = D.db.cfg.en and en or pt or t; o[#o + 1] = (DICA[c]:gsub("%%s", function() return t end)) end
   end
   return o
 end
@@ -106,15 +106,45 @@ function P.serve(d, nv)
 end
 
 -- bosses mortos nesta visita
-local function visita(d, nova) local t = D.db.dg or {}; D.db.dg = t; local v = t[d.id]; if nova or not v or not v.n or time() - v.t > 6 * 3600 then v = { t = time(), m = {}, n = {} }; t[d.id] = v end; return v end
-function P.morto(b) local v = D.db.dg and D.db.dg[b.dg.id]; return v and time() - v.t <= 6 * 3600 and v.m[b.k] end
+-- dungeon: vale 6 horas. Raid: vale até o reset, por personagem e por tamanho (10 ou 25)
+local function chave(d) return d.rd and d.id .. "|" .. (UnitName("player") or "?") .. "|" .. (D.db.dgT and D.db.dgT[d.id] or 1) or d.id end
+local function vale(d, w) if d.rd then return time() < (w.ate or w.t + 7 * 86400) end; return time() - w.t <= 6 * 3600 end
+local function visita(d, nova) local t = D.db.dg or {}; D.db.dg = t; local c = chave(d); local v = t[c]; if nova or not v or not v.n or not vale(d, v) then v = { t = time(), m = {}, n = {} }; t[c] = v end; return v end
+function P.morto(b) local v = D.db.dg and D.db.dg[chave(b.dg)]; return v and vale(b.dg, v) and v.m[b.k] end
 -- o primeiro obrigatório depois do último morto: quem pulou um não é mandado de volta
+-- nestas a ordem é livre: segue na mesma ala e, quando ela acaba, vai para o primeiro que ainda está vivo
+local LIVRE = { naxxramas = true, ulduar = true, ["icecrown-citadel"] = true }
 function P.proximo(d)
+  if LIVRE[d.id] then
+    local w = D.db.dg and D.db.dg[chave(d)]; local u = w and vale(d, w) and d.b[w.u or 0]
+    local z = u and d.ordem[u.o + 1]; if z and z.o <= d.nrota and u.rt and not P.morto(z) and z.rt[#z.rt].a == u.rt[#u.rt].a then return z end
+    for k = 1, d.nrota do if not P.morto(d.ordem[k]) then return d.ordem[k] end end
+    return nil
+  end
   local u = 0; for k = 1, d.nrota do if P.morto(d.ordem[k]) then u = k end end
   for k, b in ipairs(d.ordem) do if k > d.nrota and b.base and P.morto(b) then u = math.max(u, b.base.o) end end
   return d.ordem[u + 1] and u < d.nrota and d.ordem[u + 1] or nil
 end
-function P.zera(d) local w = D.db.dg and D.db.dg[d.id]; if w then D.db.dg[d.id] = { t = time(), m = {}, n = {}, dif = w.dif } end end
+function P.zera(d) local w = D.db.dg and D.db.dg[chave(d)]; if w then D.db.dg[chave(d)] = { t = time(), m = {}, n = {}, dif = w.dif, ate = w.ate, sid = w.sid } end end
+-- dificuldades de cada uma: nome e número no jogo (1 normal ou 10, 2 heroic ou 25, 3 e 4 heroic de raid)
+local DIFS, NUMDIF = {}, { n10 = 1, n25 = 2, h10 = 3, h25 = 4 }
+function P.difs(d)
+  if DIFS[d] then return DIFS[d] end
+  local o = {}
+  if d.rd then for x in d.rd:gmatch("%S+") do local n, k = tonumber(x:sub(2)), NUMDIF[x] or 1; o[#o + 1] = { k, x:sub(1, 1) == "h" and n .. " Heroic" or tostring(n), n } end
+  else o[1] = { 1, "Normal" }; if d.e > 1 then o[2] = { 2, "Heroic" } end end
+  DIFS[d] = o; return o
+end
+function P.resumoDif(d)
+  if not d.rd then return d.e == 1 and "Normal" or TR"Normal e Heroic" end
+  local l = P.difs(d); return #l == 1 and l[1][2] or #l == 2 and TR"10 e 25" or TR"10 e 25, e Heroic"
+end
+local function tem(m, k) return fl(m / 2 ^ (k - 1)) % 2 == 1 end
+-- em quais dificuldades o item cai
+function P.ondeCai(d, m)
+  local o, l = {}, P.difs(d); if #l == 1 then return l[1][2] end; for _, x in ipairs(l) do if tem(m, x[1]) then o[#o + 1] = x[2] end end
+  if #l > 1 and #o == #l then return TR"Todas" end; return table.concat(o, ", ")
+end
 
 -- ===== mapa =====
 function P.andar(d, k) return d.a[k].t and TR(d.a[k].t) or TR"Andar " .. k end
@@ -203,7 +233,7 @@ function P.mapa(pai, w, h)
   end
   local function poe(self, i, p, nome, num, c, b, sel)
     local q = pino(i); local x, y = pos(p)
-    x, y = math.max(15, math.min(self.w - 15, x)), math.max(15 - self.h, math.min(-15, y))
+    x, y = math.max(15, math.min(self.w - 15, x)), math.max(15 - self.h, math.min(self.d and #self.d.a > 1 and -40 or -15, y))
     -- pinos vizinhos não se cobrem: procura o lugar livre mais perto
     local function livre(a, c) if a < 15 or a > self.w - 15 or c > -15 or c < 15 - self.h then return end; for j = 1, i - 1 do local z = pinos[j]; if z:IsShown() and (z.x - a) ^ 2 + (z.y - c) ^ 2 < ((z.peq or b and b.f) and 20 or 25) ^ 2 then return end end; return true end
     if not livre(x, y) then local ok; for raio = 4, 60, 4 do for g = 0, 15 do local a, c = x + raio * math.cos(g * math.pi / 8), y + raio * math.sin(g * math.pi / 8); if livre(a, c) then x, y, ok = a, c, true; break end end; if ok then break end end end
@@ -329,9 +359,9 @@ function P.painel(pai, w, mw, tx)
   q.ant = b(74, 0, TR"Anterior", function() passo(-1) end, TR"Volta um boss no caminho.")
   q.ver = b(104, 78, TR"Ver caminho", function() if m.q then m:Para() else q.escolhe(m.b and m.b.rt and m.b or m.d.ordem[1]) end end, TR"A luz anda do ponto anterior até o boss escolhido.", "cheio")
   q.pro = b(74, 186, TR"Próximo", function() passo(1) end, TR"Vai para o próximo boss e mostra o caminho.")
-  q.tud = b(132, 264, TR"Passear por todos", function() q.sel(m.d.ordem[1]); m:Tudo(m.d) end, TR"Mostra a dungeon inteira, boss por boss, da entrada até o fim.")
+  q.tud = b(132, 264, TR"Passear por todos", function() q.sel(m.d.ordem[1]); m:Tudo(m.d) end, TR"Mostra tudo, boss por boss, da entrada até o fim.")
   q.int = b(132, 400, TR"Mostrar rota inteira", function() m.tudo = not m.tudo; q.int:Liga(m.tudo); m:Pinta() end, TR"Deixa o resto do caminho marcado bem claro no mapa.")
-  q.rec = b(112, 536, TR"Limpar mortos", function(z)
+  q.rec = b(tx and w - 536 or 112, 536, TR"Limpar mortos", function(z)
     if not z.certo then z.certo = true; z:Texto(TR"Confirmar") else z.certo = nil; z:Texto(TR"Limpar mortos"); P.zera(m.d); q.escolhe(m.d.ordem[1]) end end, TR"Apaga os bosses mortos desta visita.")
   q.rec:SetScript("OnHide", function(z) z.certo = nil; z:Texto(TR"Limpar mortos") end); q.int:Liga(false)
   -- legenda
@@ -373,7 +403,7 @@ function P.painel(pai, w, mw, tx)
 end
 
 -- ===== tela =====
-local v = { aba = "mapa" }
+local v = { aba = "mapa", raid = false }
 local LARG, CAIXA = 207, 190
 local ABAS = { { "mapa", TR"Mapa" }, { "loot", TR"Loot" }, { "quests", TR"Quests" }, { "ir", TR"Como chegar" } }
 local ECOR, ETXT = { H.bom, "|cffffd100", H.txt, H.ruim, H.mudo, H.mudo }, { TR"Feita|r", TR"No log|r", TR"Pode pegar|r", TR"Falta outra antes|r", TR"Nível baixo|r", TR"conferindo...|r" }
@@ -383,28 +413,49 @@ local function lado(d) local o = {}
   return o
 end
 local function resumo(d)
-  local a, n = 0, 0; for _, q in ipairs(P.quests(d)) do n = n + 1; if P.estado(q) ~= 1 then a = a + 1 end end
+  local a, n, g = 0, 0, {}
+  for _, q in ipairs(P.quests(d)) do
+    -- raid: caminhos de escolha (um anel entre vários) e versões de 10 e 25 da mesma quest contam uma vez só
+    local k = d.rd and (q.nome:match("^Path of") or q.nome:match(" No More$") or q.nome:match("^%a+'s (%a+)$")) or d.rd and q.nome or q.id
+    if g[k] == nil then n = n + 1; g[k] = false end; if P.estado(q) == 1 then g[k] = true end
+  end
+  for _, x in pairs(g) do if not x then a = a + 1 end end
   return a, n
 end
 local function linhas()
   local o, her, nv, t = {}, {}, UnitLevel("player") or 1, (v.busca.e:GetText() or ""):lower()
-  local function bate(d) if d.n:lower():find(t, 1, true) then return true end; for _, b in ipairs(d.b) do if b.n:lower():find(t, 1, true) then return true end end end
+  local function bate(d) if d.n:lower():find(t, 1, true) then return true end; for _, b in ipairs(d.b) do if b.n:lower():find(t, 1, true) then return true, b.n end end end
+  local rs = {}
   for _, d in ipairs(D.dg) do
-    local s = v.filtro == 0 and P.serve(d, nv); local ok; if t ~= "" then ok, s = bate(d), 1 else ok = s or v.filtro == d.e or v.filtro == 4 end
-    if ok then local a, n = resumo(d); table.insert(s == 2 and her or o, { d = d, falta = a, nq = n, nome = d.n, perto = math.abs((d.lo + d.hi) / 2 - nv) }) end
+    local raid = d.rd and true or false; local s = v.filtro == 0 and P.serve(d, nv); local ok, qual; if t ~= "" then ok, qual = bate(d); s = 1 else ok = raid == v.raid and (s or v.filtro == d.e or v.filtro == 4) end
+    if ok then local a, n = resumo(d); table.insert(t ~= "" and raid and rs or s == 2 and her or o, { d = d, qual = qual, falta = a, nq = n, nome = d.n, perto = math.abs((d.lo + d.hi) / 2 - nv) }) end
   end
   if t == "" and v.filtro == 0 then for k, x in ipairs(o) do x.k = k end; table.sort(o, function(a, b) if a.perto ~= b.perto then return a.perto < b.perto end; return a.k < b.k end) end
+  -- quem bate pelo nome vem antes de quem bate por um boss
+  if t ~= "" then for _, l in ipairs({ o, rs }) do local a, c = {}, {}; for _, x in ipairs(l) do table.insert(x.qual and c or a, x) end; for i, x in ipairs(a) do l[i] = x end; for i, x in ipairs(c) do l[#a + i] = x end end end
   if #her > 0 then o[#o + 1] = { titulo = TR"Heroic no nível 70" }; for _, x in ipairs(her) do o[#o + 1] = x end end
+  -- a busca procura nas duas
+  if #rs > 0 then o[#o + 1] = { titulo = "Raids" }; for _, x in ipairs(rs) do o[#o + 1] = x end end
   return o
 end
 local function pintaLista()
-  for i, b in pairs(v.fb) do b:Liga(i == v.filtro and v.busca.e:GetText() == "") end
-  local l, q = linhas(), 0; for _, x in ipairs(l) do if x.d then q = q + 1 end end; v.lista:Dados(l, true); v.res:SetText(q .. (q == 1 and " dungeon" or " dungeons") .. (v.filtro == 0 and v.busca.e:GetText() == "" and TR" para o teu nível" or ""))
+  local livre = v.busca.e:GetText() == ""; for i, b in pairs(v.fb) do b:Liga(i == v.filtro and livre) end
+  v.bd:Liga(not v.raid and livre); v.br:Liga(v.raid and livre)
+  local l, q = linhas(), 0; for _, x in ipairs(l) do if x.d then q = q + 1 end end; v.lista:Dados(l, true); v.res:SetText(q .. (not livre and (q == 1 and TR" resultado" or TR" resultados") or v.raid and (q == 1 and " raid" or " raids") or q == 1 and " dungeon" or " dungeons") .. (v.filtro == 0 and v.busca.e:GetText() == "" and TR" para o teu nível" or ""))
 end
-local function pintaLoot()
+local W_LOOT, pintaLoot = 640, nil
+function pintaLoot()
   local d, b, o = v.d, v.pn.b, {}
-  for _, x in ipairs(P.loot(b)) do x.p = nil; if D.r then x.p = D.preco(x.id) end; o[#o + 1] = x end
-  v.lt:SetText(b.n); v.loot:Dados(o, true); v.ls:SetText(TR"Passe o mouse para ver o item. Botão direito: ver na AH.")
+  local l = P.difs(d); local certo; for _, x in ipairs(l) do if x[1] == v.dif then certo = true end end; if not certo then v.dif = nil end
+  for _, x in ipairs(P.loot(b)) do if not v.dif or tem(x.m, v.dif) then x.p = nil; if D.r then x.p = D.preco(x.id) end; o[#o + 1] = x end end
+  -- botões de dificuldade, da direita para a esquerda
+  local xx, n = 12, #l > 1 and #P.loot(b) > 0 and #l + 1 or 0
+  for i = math.max(n, #v.db), 1, -1 do
+    local z = v.db[i]; if not z then z = T.botao(v.qloot, 60, 24, "", function(s) v.dif = s.k; v.loot.ini = 1; pintaLoot() end); v.db[i] = z end
+    if i > n then z:Hide() else local x = l[i - 1]; z.k = x and x[1] or nil; z:Texto(x and x[2] or TR"Todas"); z:SetWidth(math.max(44, z.t:GetStringWidth() + 22)); z:ClearAllPoints(); z:SetPoint("TOPRIGHT", v.qloot, "TOPRIGHT", -xx, -10); xx = xx + z:GetWidth() + 5; z:Liga(v.dif == z.k); z:Show() end
+  end
+  v.loot.vazio:SetText(#P.loot(b) == 0 and TR"Sem loot anotado para este boss." or TR"Sem itens anotados para este boss nesta dificuldade.")
+  v.lt:SetWidth(W_LOOT - xx - 20); v.lt:SetText(b.n); v.loot:Dados(o, true); v.ls:SetText(TR"Passe o mouse para ver o item. Botão direito: ver na AH.")
 end
 local function pintaQuests()
   local o = {}
@@ -418,7 +469,7 @@ local function pintaQuests()
   local a, n = resumo(v.d); v.qt:SetText(n == 0 and TR"Nenhuma quest para a tua facção." or TR"Faltam " .. a .. TR" de " .. n)
 end
 local function zona(nome, area, x, y, txt)
-  local z = D.dgZona[area]; v.zt:SetText(nome); v.zs:SetText(txt); v.zs:ClearAllPoints(); v.zs:SetPoint("TOPLEFT", v.cx.ir, "TOPLEFT", v.zx, -8 - math.ceil(v.zt:GetStringWidth() / (v.zw - 8)) * 17)
+  local z = D.dgZona[area]; v.zt:SetText(nome); v.zs:SetText(txt); v.zs:ClearAllPoints(); v.zs:SetPoint("TOPLEFT", v.cx.ir, "TOPLEFT", v.zx, -8 - math.ceil(v.zt:GetStringWidth() / v.zw) * 17)
   v.alvo = { z = z and z[2], x = x, y = y, n = nome }
   if v.tom then if TomTom and TomTom.AddZWaypoint and z then v.tom:Show() else v.tom:Hide() end end
   for i = 1, 3 do v.zp[i]:Hide() end
@@ -432,8 +483,8 @@ local function pintaIr()
   local d = v.d; local e = d.ent[1]
   if v.qz then local q = v.qz; zona(q.nome, q.area, q.x, q.y, (q.quem ~= "" and TR"Quem dá: " .. q.quem .. "  ·  " or "") .. q.zona .. fmt(" %.0f, %.0f", q.x * 100, q.y * 100)); marca(1, q.x, q.y, q.quem ~= "" and q.quem or q.nome); v.zp[1].cx:Show()
   else
-    zona(TR"Entrada de " .. d.n, e[4], e[2], e[3], e[1] .. fmt(" %.0f, %.0f", e[2] * 100, e[3] * 100) .. (#d.ent > 1 and TR"  ·  tem " .. #d.ent .. TR" entradas" or "") .. (d.ch and "\n" .. bil(d.ch) or ""))
-    for i, x in ipairs(d.ent) do if i <= 3 and x[4] == e[4] then marca(i, x[2], x[3], d.n); local a, c = v.zp[i], v.zp[1]; if i > 1 and math.abs(x[3] - e[3]) / v.zm.vista[3] * v.zm.h < 26 then a.cx:Hide() else a.cx:Show() end end end
+    zona(TR"Entrada de " .. d.n, e[4], e[2], e[3], e[1] .. fmt(" %.0f, %.0f", e[2] * 100, e[3] * 100) .. (#d.ent > 1 and not d.rd and TR"  ·  tem " .. #d.ent .. TR" entradas" or "") .. (d.ch and "\n" .. bil(d.ch) or ""))
+    for i, x in ipairs(d.ent) do if i <= (d.rd and 1 or 3) and x[4] == e[4] then marca(i, x[2], x[3], d.n); local a, c = v.zp[i], v.zp[1]; if i > 1 and math.abs(x[3] - e[3]) / v.zm.vista[3] * v.zm.h < 26 then a.cx:Hide() else a.cx:Show() end end end
   end
 end
 local function aba(k)
@@ -445,41 +496,49 @@ local function aba(k)
   v.esq:Dados(lado(v.d), true)
 end
 local function abre(d, b, anda)
-  local novo = v.d ~= d; v.d, v.qz = d, nil; if novo then v.qa = nil; v.quests.ini, v.loot.ini, v.esq.ini = 1, 1, 1 end
-  v.li:Hide(); v.det:Show(); v.nome:SetText(d.n); v.nv:SetText(TR"Nível " .. faixa(d) .. "  ·  " .. EXP[d.e] .. (d.e > 1 and "  ·  Heroic " .. (d.e == 2 and 70 or 80) or ""))
+  local novo = v.d ~= d; v.d, v.qz = d, nil; if novo then v.qa = nil; v.dif = P.dentro == d and P.dif or nil; v.quests.ini, v.loot.ini, v.esq.ini = 1, 1, 1 end
+  v.li:Hide(); v.mf:Hide(); v.det:Show(); v.nome:SetText(d.n); v.nv:SetText(TR"Nível " .. faixa(d) .. "  ·  " .. EXP[d.e] .. (d.rd and "  ·  Raid " .. P.resumoDif(d) or d.e > 1 and "  ·  Heroic " .. (d.e == 2 and 70 or 80) or ""))
   v.pn.Abre(d, b, anda); aba()
 end
-local function volta() v.pn.m:Para(); v.det:Hide(); v.li:Show(); v.d = nil; pintaLista() end
+-- a lista tem três visões: dungeons, raids e as melhorias da build
+local function visao() if v.mel then v.li:Hide(); v.mf:Show(); D.M.pinta(true) else v.mf:Hide(); v.li:Show(); pintaLista() end; D.cabeca() end
+local function volta() v.pn.m:Para(); v.det:Hide(); v.d = nil; visao() end
+function P.verAba(k, dif) v.dif = dif or v.dif; aba(k) end
+function P.melhorias() D.abrir("dungeons"); v.pn.m:Para(); v.det:Hide(); v.d, v.mel, D.M.v.arv = nil, true, nil; visao() end
 function D.dungeon(d, b, anda) D.abrir("dungeons"); v.aba = "mapa"; abre(d, b, anda) end
 
 D.tela("dungeons", "Dungeons", "Dungeons", function(f)
   v.f, v.filtro = f, 0
   -- 1. lista
   local li = CreateFrame("Frame", nil, f); li:SetAllPoints(f); v.li, v.fb = li, {}
-  local x = 0
+  local function tipo(r) v.raid = r; v.busca:Texto(""); v.lista.ini = 1; pintaLista() end
+  v.bd = T.botao(li, 92, 28, "Dungeons", function() tipo(false) end); v.bd:SetPoint("TOPLEFT", li, "TOPLEFT", 0, 0); v.br = T.botao(li, 66, 28, "Raids", function() tipo(true) end); v.br:SetPoint("TOPLEFT", li, "TOPLEFT", 97, 0)
+  v.mf = D.M.monta(f, f.w, f.a, function() v.mel = nil; visao() end); v.mf:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  v.bm = T.botao(li, 132, 28, TR"Onde melhorar", function() v.mel = true; D.M.v.arv = nil; visao() end, "cheio"); v.bm:SetPoint("TOPLEFT", li, "TOPLEFT", 550, 0); v.bm.dica = TR"Dungeons com peças melhores do que as tuas, para os teus talentos."
+  local x = 183
   for i, a in ipairs({ { 0, TR"Meu nível", 84 }, { 1, "Vanilla", 70 }, { 2, "TBC", 54 }, { 3, "Wrath", 64 }, { 4, TR"Todas", 64 } }) do
     local b = T.botao(li, a[3], 28, a[2], function() v.filtro = a[1]; v.busca:Texto(""); v.lista.ini = 1; pintaLista() end); b:SetPoint("TOPLEFT", li, "TOPLEFT", x, 0); v.fb[a[1]] = b; x = x + a[3] + 5
   end
-  v.busca = T.campo(li, 190, 28, TR"Dungeon ou boss"); v.busca:SetPoint("TOPRIGHT", li, "TOPRIGHT", 0, 0); v.busca.e.muda = function() if v.lista then v.lista.ini = 1; pintaLista() end end
+  v.busca = T.campo(li, 180, 28, TR"Nome ou boss"); v.busca:SetPoint("TOPRIGHT", li, "TOPRIGHT", 0, 0); v.busca.e.muda = function() if v.lista then v.lista.ini = 1; pintaLista() end end
   v.res = T.texto(li, 12, K.mudo); v.res:SetPoint("TOPLEFT", li, "TOPLEFT", 2, -37)
   local c = T.quadro(li, f.w, f.a - 56, K.sup, K.linha, 12); c:SetPoint("TOPLEFT", li, "TOPLEFT", 0, -56)
   v.lista = T.lista(c, f.w - 16, f.a - 56 - 36, function(x) return x.titulo and 24 or 38 end, function(r)
     r.ti = T.texto(r, 12, K.acento); r.ti:SetPoint("LEFT", r, "LEFT", 8, 0); r.ic = T.icone(r, 28); r.ic:SetPoint("LEFT", r, "LEFT", 6, 0)
-    r.n = T.texto(r, 13, K.txt, "LEFT", 300); r.n:SetHeight(14); r.n:SetPoint("LEFT", r, "LEFT", 44, 0)
-    r.a = {}; for i, p in ipairs({ 420, 500, 610 }) do r.a[i] = T.texto(r, 13, K.txt, "RIGHT"); r.a[i]:SetPoint("RIGHT", r, "LEFT", p, 0) end
-    r.z = T.texto(r, 12, K.mudo, "LEFT", 200); r.z:SetHeight(13); r.z:SetPoint("LEFT", r, "LEFT", 644, 0)
+    r.n = T.texto(r, 13, K.txt, "LEFT", 250); r.n:SetHeight(14); r.q = T.texto(r, 11, K.mudo, "LEFT", 250); r.q:SetHeight(12); r.q:SetPoint("LEFT", r, "LEFT", 44, -8); r.df = T.texto(r, 12, K.mudo, "LEFT", 120); r.df:SetHeight(13); r.df:SetPoint("LEFT", r, "LEFT", 300, 0)
+    r.a = {}; for i, p in ipairs({ 468, 532, 632 }) do r.a[i] = T.texto(r, 13, K.txt, "RIGHT"); r.a[i]:SetPoint("RIGHT", r, "LEFT", p, 0) end
+    r.z = T.texto(r, 12, K.mudo, "LEFT", 180); r.z:SetHeight(13); r.z:SetPoint("LEFT", r, "LEFT", 658, 0)
     r.entra = function() end
   end, function(r, x)
-    local d = x.d; r.ti:SetText(x.titulo or ""); if not d then r.ic:Hide(); r.n:SetText(""); r.z:SetText(""); for i = 1, 3 do r.a[i]:SetText("") end; return end
-    r.ic:Show(); r.ic:SetTexture(d.ic ~= "" and d.ic or IMG .. "cor_dungeons.tga"); r.n:SetText(d.n); r.a[1]:SetText(faixa(d)); r.a[2]:SetText(#d.b)
+    local d = x.d; r.ti:SetText(x.titulo or ""); r.q:SetText(x.qual and "Boss: " .. x.qual or ""); r.n:SetPoint("LEFT", r, "LEFT", 44, x.qual and 7 or 0); if not d then r.ic:Hide(); r.n:SetText(""); r.df:SetText(""); r.z:SetText(""); for i = 1, 3 do r.a[i]:SetText("") end; return end
+    r.ic:Show(); r.ic:SetTexture(d.ic ~= "" and d.ic or IMG .. "cor_dungeons.tga"); r.n:SetText(d.n); r.df:SetText(P.resumoDif(d)); r.a[1]:SetText(faixa(d)); r.a[2]:SetText(#d.b)
     r.a[3]:SetText(x.nq == 0 and H.mudo .. "-|r" or x.falta == 0 and H.bom .. TR"feitas|r" or x.falta .. H.mudo .. TR" de " .. x.nq .. "|r"); r.z:SetText(d.ent[1][1])
   end, function(x) if x.d then v.aba = "mapa"; abre(x.d, nil, true) end end)
-  v.lista:SetPoint("TOPLEFT", c, "TOPLEFT", 8, -27); v.lista.vazio:SetText(TR"Nenhuma dungeon com esse nome.")
-  v.lista:Titulos("dungeons", { { "Dungeon", function(x) return x.d.n end, 1, 44, "LEFT" }, { TR"Nível", function(x) return x.d.lo * 100 + x.d.hi end, 1, 420, "RIGHT" }, { "Bosses", function(x) return #x.d.b end, -1, 500, "RIGHT" },
-    { TR"Quests a fazer", function(x) return x.falta end, -1, 610, "RIGHT" }, { TR"Onde fica", function(x) return x.d.ent[1][1] end, 1, 644, "LEFT" } })
+  v.lista:SetPoint("TOPLEFT", c, "TOPLEFT", 8, -27); v.lista.vazio:SetText(TR"Nada com esse nome.")
+  v.lista:Titulos("dungeons", { { TR"Nome", function(x) return x.d.n end, 1, 44, "LEFT" }, { TR"Dificuldade", function(x) return P.resumoDif(x.d) end, 1, 300, "LEFT" }, { TR"Nível", function(x) return x.d.lo * 100 + x.d.hi end, 1, 468, "RIGHT" }, { "Bosses", function(x) return #x.d.b end, -1, 532, "RIGHT" },
+    { TR"Quests a fazer", function(x) return x.falta end, -1, 632, "RIGHT" }, { TR"Onde fica", function(x) return x.d.ent[1][1] end, 1, 658, "LEFT" } })
   -- 2. uma dungeon
   local det = CreateFrame("Frame", nil, f); det:SetAllPoints(f); det:Hide(); v.det, v.cx, v.ab = det, {}, {}
-  local bv = T.botao(det, 70, 28, TR"Voltar", volta); bv:SetPoint("TOPLEFT", det, "TOPLEFT", 0, 0); bv.dica = TR"Volta para a lista de dungeons."
+  local bv = T.botao(det, 70, 28, TR"Voltar", volta); bv:SetPoint("TOPLEFT", det, "TOPLEFT", 0, 0); bv.dica = TR"Volta para a lista."
   v.nome = T.texto(det, 15, K.acento); v.nome:SetPoint("TOPLEFT", det, "TOPLEFT", 80, 0); v.nv = T.texto(det, 11, K.mudo); v.nv:SetPoint("TOPLEFT", det, "TOPLEFT", 80, -17)
   local xx = 0
   for i = #ABAS, 1, -1 do local a = ABAS[i]; local lw = i == 4 and 96 or 62; local b = T.botao(det, lw, 28, TR(a[2]), function() v.qz = nil; aba(a[1]) end); b:SetPoint("TOPRIGHT", det, "TOPRIGHT", -xx, 0); xx = xx + lw + 5; v.ab[a[1]] = b end
@@ -502,14 +561,14 @@ D.tela("dungeons", "Dungeons", "Dungeons", function(f)
   v.pn = P.painel(v.cx.mapa, W, W, cb); v.pn:SetHeight(A); v.pn:SetPoint("TOPLEFT", v.cx.mapa, "TOPLEFT", 0, 0); v.pn.mudou = function() if v.d then v.esq:Mostra() end end
   -- loot
   local q = T.quadro(v.cx.loot, W, A, K.sup, K.linha, 12); q:SetPoint("TOPLEFT", v.cx.loot, "TOPLEFT", 0, 0)
-  v.lt = T.texto(q, 15, K.acento); v.lt:SetPoint("TOPLEFT", q, "TOPLEFT", 14, -10); v.ls = T.texto(q, 11, K.mudo); v.ls:SetPoint("TOPLEFT", q, "TOPLEFT", 14, -29)
+  v.qloot, v.db, W_LOOT = q, {}, W; v.lt = T.texto(q, 15, K.acento, "LEFT", W - 30); v.lt:SetHeight(17); v.lt:SetPoint("TOPLEFT", q, "TOPLEFT", 14, -10); v.ls = T.texto(q, 11, K.mudo); v.ls:SetPoint("TOPLEFT", q, "TOPLEFT", 14, -29)
   v.loot = T.lista(q, W - 16, A - 76, function() return 34 end, function(r)
     r.ic = T.icone(r, 24); r.ic:SetPoint("LEFT", r, "LEFT", 6, 0); r.n = T.texto(r, 12, K.txt, "LEFT", 280); r.n:SetHeight(13); r.n:SetPoint("LEFT", r, "LEFT", 40, 0)
     r.t = T.texto(r, 12, K.mudo, "LEFT", 110); r.t:SetHeight(13); r.t:SetPoint("LEFT", r, "LEFT", 332, 0); r.m = T.texto(r, 12, K.mudo); r.m:SetPoint("LEFT", r, "LEFT", 452, 0); r.p = T.texto(r, 12, K.txt, "RIGHT"); r.p:SetPoint("RIGHT", r, "RIGHT", -8, 0)
   end, function(r, x)
-    r.ic:SetTexture(D.icone(x.id)); local c = ITEM_QUALITY_COLORS[x.q]; r.n:SetText(T.raro(c and c.hex or "|cffffffff") .. x.nome .. "|r"); r.t:SetText(P.lugar(x.s)); r.m:SetText(v.d.e == 1 and "Normal" or x.m == 1 and "Normal" or x.m == 2 and "Heroic" or TR"As duas"); r.p:SetText(x.p and D.din(x.p) or H.mudo .. "-|r")
+    r.ic:SetTexture(D.icone(x.id)); local c = ITEM_QUALITY_COLORS[x.q]; r.n:SetText(T.raro(c and c.hex or "|cffffffff") .. x.nome .. "|r"); r.t:SetText(P.lugar(x.s)); r.m:SetText(P.ondeCai(v.d, x.m)); r.p:SetText(x.p and D.din(x.p) or H.mudo .. "-|r")
   end)
-  v.loot:SetPoint("TOPLEFT", q, "TOPLEFT", 8, -66); v.loot.vazio:SetText(TR"Sem itens raros anotados para este boss.")
+  v.loot:SetPoint("TOPLEFT", q, "TOPLEFT", 8, -66); v.loot.vazio:SetText(TR"Sem itens anotados para este boss nesta dificuldade.")
   v.loot:Titulos("dgloot", { { "Item", function(x) return x.nome end, 1, 40, "LEFT" }, { TR"Onde veste", function(x) return P.lugar(x.s) end, 1, 332, "LEFT" }, { TR"Dificuldade", function(x) return x.m end, 1, 452, "LEFT" }, { TR"Preço na AH", function(x) return x.p end, -1, W - 30, "RIGHT", TR"Só aparece para itens que alguém vende na AH." } })
   -- quests
   local W0 = W; W = f.w; q = T.quadro(v.cx.quests, W, A, K.sup, K.linha, 12); q:SetPoint("TOPLEFT", v.cx.quests, "TOPLEFT", 0, 0)
@@ -539,9 +598,9 @@ end, function()
   pedirQuests()
   if P.dentro and not v.visto then v.visto = true; if v.d ~= P.dentro then v.aba = "mapa"; return abre(P.dentro, nil, true) end end
   if v.d then return end
-  do v.li:Show(); pintaLista() end
+  visao()
 end)
-D.telas.dungeons.frase = function() return P.dentro and TR"Tu está em " .. P.dentro.n .. TR". O mapa também abre com a tecla " .. P.nomeTecla() .. "." or TR"Escolha uma dungeon e clique num boss: a luz mostra o caminho até ele." end
+D.telas.dungeons.frase = function() return P.dentro and TR"Tu está em " .. P.dentro.n .. TR". O mapa também abre com a tecla " .. P.nomeTecla() .. "." or v.mel and not v.d and TR"Escolha uma dungeon para ver as peças melhores para a tua build." or TR"Escolha uma dungeon ou raid e clique num boss: a luz mostra o caminho até ele." end
 local SLOT = { "INVTYPE_HEAD", "INVTYPE_NECK", "INVTYPE_SHOULDER", "INVTYPE_BODY", "INVTYPE_CHEST", "INVTYPE_WAIST", "INVTYPE_LEGS", "INVTYPE_FEET", "INVTYPE_WRIST", "INVTYPE_HAND", "INVTYPE_FINGER", "INVTYPE_TRINKET", "INVTYPE_WEAPON", "INVTYPE_SHIELD", "INVTYPE_RANGED", "INVTYPE_CLOAK", "INVTYPE_2HWEAPON", "INVTYPE_BAG", "INVTYPE_TABARD", "INVTYPE_CHEST", "INVTYPE_WEAPONMAINHAND", "INVTYPE_WEAPONOFFHAND", "INVTYPE_HOLDABLE", nil, "INVTYPE_THROWN", "INVTYPE_RANGED", nil, "INVTYPE_RELIC" }
 function P.lugar(s) return SLOT[s] and _G[SLOT[s]] or "" end
 
@@ -558,7 +617,7 @@ local function montaJ()
   J.t = T.texto(J, 15, K.acento); J.t:SetPoint("TOPLEFT", J, "TOPLEFT", 58, -14); J.s = T.texto(J, 11, K.mudo); J.s:SetPoint("TOPLEFT", J, "TOPLEFT", 58, -32)
   local x = T.botao(J, 70, 26, TR"Fechar", function() J:Hide() end); x:SetPoint("TOPRIGHT", J, "TOPRIGHT", -14, -16)
   local mj = T.botao(J, 104, 26, TR"Mapa do jogo", function() P.doJogo() end); mj:SetPoint("RIGHT", x, "LEFT", -6, 0); mj.dica = TR"Devolve a tecla do mapa ao jogo até tu sair daqui. Lá tem um botão dgfneer para voltar a este."
-  local tu = T.botao(J, 120, 26, TR"Loot e quests", function() local d = J.d; J:Hide(); D.dungeon(d, J.pn.b) end); tu:SetPoint("RIGHT", mj, "LEFT", -6, 0); tu.dica = TR"Abre esta dungeon na janela do dgfneer."
+  local tu = T.botao(J, 120, 26, TR"Loot e quests", function() local d = J.d; J:Hide(); D.dungeon(d, J.pn.b) end); tu:SetPoint("RIGHT", mj, "LEFT", -6, 0); tu.dica = TR"Abre a janela do dgfneer com o loot e as quests daqui."
   J.alas = {}
   J.pn = P.painel(J, 720, 720); J.pn:SetHeight(600); J.pn:SetPoint("TOPLEFT", J, "TOPLEFT", 14, -56)
   table.insert(UISpecialFrames, "dgfneerMapa")
@@ -604,36 +663,57 @@ function P.tecla()
   if P.dentro then bt:Show() else bt:Hide() end
 end
 function P.onde()
-  local nome, tipo, dif = GetInstanceInfo(); local antes = P.dentro; P.dentro = nil
-  local id = tipo == "party" and D.dgMapa[nome] or tipo == "raid" and nome == "Blackrock Spire" and 229
+  local nome, tipo, dif, _, _, her, muda = GetInstanceInfo(); if tipo == "raid" and muda and her == 1 and (dif or 1) < 3 then dif = (dif or 1) + 2 end -- raid em que se troca Normal e Heroic lá dentro
+  local antes = P.dentro; P.dentro = nil
+  local id = (tipo == "party" or tipo == "raid") and D.dgMapa[nome]
   local l = id and P.porMapa[id]
   if l then
     P.dentro = P.porId[P.ala[id] or ""] or l[1]
     if #l > 1 and not P.ala[id] then local z = ((GetSubZoneText and GetSubZoneText() or "") .. " " .. (GetMinimapZoneText and GetMinimapZoneText() or "")):lower(); for _, d in ipairs(l) do local a = d.n:match(": (.+)$"); if a and z:find(a:lower(), 1, true) then P.dentro = d; P.ala[id] = d.id end end end
   end
   if not P.dentro then P.ala, P.soJogo = {}, nil end
+  P.dif = P.dentro and (P.dentro.rd and #P.difs(P.dentro) == 1 and 1 or dif) or nil
+  if P.dentro and P.dentro.rd then D.db.dgT = D.db.dgT or {}; D.db.dgT[P.dentro.id] = ((P.dif or 1) - 1) % 2 + 1; if RequestRaidInfo then RequestRaidInfo() end end
   if P.dentro ~= antes then v.visto = nil; P.tecla()
     if P.dentro and not antes then
       -- visita nova: a anterior foi até o fim, ou era em outra dificuldade
-      local w = visita(P.dentro); local u = P.dentro.ordem[P.dentro.nrota]; if P.morto(u) or w.dif and w.dif ~= dif then w = visita(P.dentro, true) end; w.dif = dif if not escolhaJogo() then D.msg(TR"Aperte " .. P.nomeTecla() .. TR" para ver o caminho de " .. P.dentro.n .. ".") end end
+      local w = visita(P.dentro); local u = P.dentro.ordem[P.dentro.nrota]; if not P.dentro.rd and (P.morto(u) or w.dif and w.dif ~= dif) then w = visita(P.dentro, true) end; w.dif = dif if not escolhaJogo() then D.msg(TR"Aperte " .. P.nomeTecla() .. TR" para ver o caminho de " .. P.dentro.n .. ".") end end
     if not P.dentro and J then J:Hide() end
   end
 end
-for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA" }) do D.em(e, function() if D.db then P.onde() end end) end
+for _, e in ipairs({ "PLAYER_ENTERING_WORLD", "ZONE_CHANGED_NEW_AREA", "PLAYER_DIFFICULTY_CHANGED" }) do D.em(e, function() if D.db then P.onde() end end) end
 D.em("PLAYER_REGEN_ENABLED", function() if pend then P.tecla() end end)
 D.em("UPDATE_BINDINGS", function() if P.dentro and not InCombatLockdown() and not P.lendo then P.lendo = true; P.tecla(); P.lendo = nil end end)
+-- raid: o jogo diz quando o progresso salvo termina; outro número é outra semana ou outro grupo
+D.em("UPDATE_INSTANCE_INFO", function()
+  local d = P.dentro; if not d or not d.rd or not GetNumSavedInstances then return end
+  for i = 1, GetNumSavedInstances() do
+    local n, id, falta, dif, preso = GetSavedInstanceInfo(i)
+    if preso and D.dgMapa[n] == d.m and ((#P.difs(d) == 1 and 1 or dif or 1) - 1) % 2 + 1 == D.db.dgT[d.id] then
+      local w = visita(d); if w.sid and w.sid ~= id then w = visita(d, true) end; w.sid, w.ate = id, time() + (falta or 0)
+    end
+  end
+end)
 -- boss morto: marca e mostra o caminho até o próximo
+local function caiu(b, w)
+  w.m[b.k], w.u = true, b.k; if b.junto then w.m[b.junto.k] = true end
+  local z = P.proximo(b.dg)
+  if z then D.msg(b.n .. TR" morto. Próximo: " .. z.n .. ".") end
+  if J and J:IsShown() then P.abreMapa(b.dg, z or b, z and true or false) end
+  if D.J:IsShown() and D.aberta == "dungeons" and v.d == b.dg then abre(b.dg, z or b, z and true or false) end
+end
+-- alguns não morrem: a luta acaba com uma fala (Hodir, Thorim, Freya, Majordomo, Gunship...)
+D.em("CHAT_MSG_MONSTER_YELL", function(m)
+  local d = P.dentro; if not d or type(m) ~= "string" then return end
+  for _, b in ipairs(d.b) do if b.y and m:find(b.y, 1, true) then local w = visita(d); if not w.m[b.k] then caiu(b, w) end; return end end
+end)
 D.em("COMBAT_LOG_EVENT_UNFILTERED", function(_, ev, _, _, _, guid)
   if ev ~= "UNIT_DIED" or not P.dentro or type(guid) ~= "string" then return end
   local c = tonumber(guid:sub(-12, -7), 16) or 0; local b = P.porNpc[P.dentro.m .. ":" .. c]; if not b then return end
   P.dentro = b.dg; P.ala[b.dg.m] = b.dg.id; local w = visita(b.dg); if w.m[b.k] then return end
   -- boss duplo ou de duas fases só conta quando quem precisa morrer morreu
   w.n[c] = true; for _, x in ipairs(b.k2 or {}) do if not w.n[x] then return end end
-  w.m[b.k] = true; if b.junto then w.m[b.junto.k] = true end
-  local z = P.proximo(b.dg)
-  if z then D.msg(b.n .. TR" morto. Próximo: " .. z.n .. ".") end
-  if J and J:IsShown() then P.abreMapa(b.dg, z or b, z and true or false) end
-  if D.J:IsShown() and D.aberta == "dungeons" and v.d == b.dg then abre(b.dg, z or b, z and true or false) end
+  caiu(b, w)
 end)
 D.em("QUEST_QUERY_COMPLETE", function() feitas = GetQuestsCompleted() or {}; respondeu = true; verLog(); if D.J:IsShown() and D.aberta == "dungeons" then if v.d then if v.aba == "quests" then pintaQuests() end else pintaLista() end end end)
 D.em("QUEST_LOG_UPDATE", function() if D.J:IsShown() and D.aberta == "dungeons" and v.d and v.aba == "quests" then verLog(); pintaQuests() end end)

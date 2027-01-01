@@ -66,6 +66,7 @@ for i in ("vender", "meus", "bids", "giro", "oport", "oficina", "listas", "scan"
 for i, k in enumerate(("lista", "Mapa", "Loot", "Quests", "Como chegar")):
     lua("NS.abrir('dungeons') rodar(.3)" if not i else f"if not NS.P.v.d then NS.dungeon(NS.P.porId['utgarde-keep']) end CLICA('{k}') rodar(.3)"); confere("dungeons-" + k.split()[0].lower())
 lua("INSTANCIA={'Scarlet Monastery','party'} evento('PLAYER_ENTERING_WORLD') NS.J:Hide() dgfneerTeclaMapa.scr.OnClick(dgfneerTeclaMapa) rodar(.3)"); confere("dungeons-m"); lua("dgfneerMapa:Hide() INSTANCIA={'Kalimdor','none'} evento('PLAYER_ENTERING_WORLD')")
+lua("NS.P.melhorias() rodar(.3)"); confere("melhorias"); lua("CLICA('Raids') rodar(.3)"); confere("melhorias-raids"); lua("CLICA('Voltar') CLICA('Dungeons')")
 lua("NS.abrir('meus') rodar(1) CLICA('Tirar da AH') rodar(.2)"); confere("meus-confirma")
 lua("NS.abrir('bids') rodar(1) local l=LINHA(function(d) return d.bid end) l.scr.OnClick(l) rodar(.2)"); confere("bids-marcado")
 for i in ("Armas e armaduras", "Criar e vender", "Vender caro"): lua(f"NS.abrir('oport') CLICA('{i}') rodar(1) local l=LINHA(function(d) return d.id end) if l then l.scr.OnClick(l) rodar(6) end"); confere("oport-" + i.split()[0].lower())

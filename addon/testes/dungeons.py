@@ -52,8 +52,34 @@ mata(23953) evento('CHAT_MSG_SYSTEM','Utgarde Keep has been reset.') assert(not 
 mata(23953) entra('Utgarde Keep',2) assert(not P.morto(boss('utgarde-keep','Keleseth')),'dificuldade')
 for _,d in ipairs(NS.dg) do for k=1,d.nrota do assert(d.ordem[k].num==k and not d.ordem[k].f) end assert(d.nrota>0,d.id) end
 local q=P.quests(P.porId['wailing-caverns'])[1] return 'visita ok'"""))
+# 5c. raids: lista própria, dificuldades, morte por fala, progresso por personagem e tamanho até o reset
+lua("UnitLevel=function() return 80 end dgfneerMapa:Hide() INSTANCIA={'Kalimdor','none'} evento('ZONE_CHANGED_NEW_AREA') NS.J:Show() NS.abrir('dungeons') CLICA('Voltar') CLICA('Raids') rodar(.3)"); tela("r1-lista")
+lua("CLICA('Todas') rodar(.3) assert(#V.lista.dados==23,#V.lista.dados)"); tela("r2-todas")
+lua("V.lista.ini=12 V.lista:Mostra() rodar(.2)"); tela("r2-todas-fim")
+lua("V.busca.e:SetText('Ragnaros') V.busca.e.muda() assert(TEM('1 resultado')) V.busca.e:SetText('kar') V.busca.e.muda() rodar(.2)"); tela("r3-busca")
+lua("CLICA('Dungeons') assert(not V.raid) CLICA('Raids') NS.dungeon(P.porId['icecrown-citadel']) CLICA('Loot') local n=#V.loot.dados CLICA('25 Heroic') rodar(.2) assert(#V.loot.dados>0 and #V.loot.dados<n) for _,x in ipairs(V.loot.dados) do assert(math.floor(x.m/8)%2==1) end"); tela("r4-loot")
+lua("local d=P.porId['mechanar'] NS.dungeon(d) CLICA('Loot') assert(TEM('Sem loot anotado') and not ACHA('Heroic')) NS.dungeon(d,d.ordem[d.nrota]) CLICA('Loot') CLICA('Heroic') rodar(.2)"); tela("r5-loot-heroic")
+lua("NS.dungeon(P.porId['molten-core']) CLICA('Quests') rodar(.2)"); tela("r6-quests")
+lua("CLICA('Como chegar') rodar(.2)"); tela("r7-ir")
+lua("NS.dungeon(P.porId['naxxramas']) CLICA('Como chegar') rodar(.2)"); tela("r7b-ir")
+for i,n in (('ulduar',6),('naxxramas',5),('karazhan',4),('black-temple',5),('icecrown-citadel',8),('blackwing-lair',8),('mount-hyjal',5),('sunwell-plateau',5),('zulgurub',3),('aq-temple',8),('molten-core',9),('serpentshrine-cavern',5)):
+    lua(f"local d=P.porId['{i}'] NS.dungeon(d,d.ordem[math.min({n},d.nrota)],true) for i=1,28 do V.pn.m.corpo.scr.OnUpdate(V.pn.m.corpo,.1) end"); tela(f"m-{i}")
+print(lua("""NS.J:Hide()
+local function entra(n,dif) INSTANCIA={'Kalimdor','none'} evento('ZONE_CHANGED_NEW_AREA') INSTANCIA={n,'raid',dif} evento('PLAYER_ENTERING_WORLD') end
+local function mata(c) evento('COMBAT_LOG_EVENT_UNFILTERED',0,'UNIT_DIED','0x0','',0,string.format('0xF130%06X000001',c),'x',0) end
+local function boss(id,n) for _,b in ipairs(P.porId[id].b) do if b.n:find(n,1,true) then return b end end error(n) end
+SALVAS={} GetNumSavedInstances=function() return #SALVAS end GetSavedInstanceInfo=function(i) return unpack(SALVAS[i]) end
+entra('Ulduar',1) assert(P.dentro.id=='ulduar' and TECLAS.M) mata(33113) assert(P.morto(boss('ulduar','Leviathan')))
+evento('CHAT_MSG_MONSTER_YELL','I... I am released from his grasp... at last.') assert(P.morto(boss('ulduar','Hodir')) and P.proximo(P.dentro).n=='Thorim')
+SALVAS={{'Ulduar',77,86400,1,true}} evento('UPDATE_INSTANCE_INFO') entra('Ulduar',3) assert(P.morto(boss('ulduar','Hodir')),'normal e heroic dividem') entra('Ulduar',2) assert(not P.morto(boss('ulduar','Hodir')),'25 e outro')
+entra('Ulduar',1) assert(P.morto(boss('ulduar','Hodir'))) SALVAS={{'Ulduar',78,86400,1,true}} evento('UPDATE_INSTANCE_INFO') assert(not P.morto(boss('ulduar','Hodir')),'outro reset')
+entra('Molten Core',1) mata(12018) assert(not P.morto(boss('molten-core','Majordomo'))) evento('CHAT_MSG_MONSTER_YELL','Impossible! I submit! I submit!') assert(P.morto(boss('molten-core','Majordomo')) and P.proximo(P.dentro).n=='Ragnaros')
+entra('Icecrown Citadel',4) NS.abrir('dungeons') NS.J:Show() NS.dungeon(P.dentro) assert(V.dif==4) NS.J:Hide()
+for _,d in ipairs(NS.dg) do if d.rd then entra('x',1) for n,m in pairs(NS.dgMapa) do if m==d.m then entra(n,1) end end assert(P.dentro==d,d.id) for _,b in ipairs(d.b) do assert(#P.loot(b)>0 or b.f or d.m==724 or b.n:find('Chess'),d.id..b.n) end end end
+return 'raids ok'"""))
+lua("INSTANCIA={'Kalimdor','none'} evento('ZONE_CHANGED_NEW_AREA') NS.J:Show()")
 # 6. três partes separadas: só a Auction House tem menu ao lado; cada uma lembra a última tela
-lua("""dgfneerMapa:Hide() NS.abrir('vender') assert(TEM('Meu ouro') and ACHA('Meus bids') and ACHA('Dungeons') and ACHA('Personagem')) CLICA('Dungeons') assert(not TEM('Meu ouro') and not ACHA('Meus bids') and NS.aberta=='dungeons') CLICA('Auction House') assert(NS.aberta=='vender')""")
+lua("""dgfneerMapa:Hide() NS.abrir('vender') assert(TEM('Meu ouro') and ACHA('Meus bids') and ACHA('Dungeons e Raids') and ACHA('Personagem')) CLICA('Dungeons e Raids') assert(not TEM('Meu ouro') and not ACHA('Meus bids') and NS.aberta=='dungeons') CLICA('Auction House') assert(NS.aberta=='vender')""")
 tela("d8-vender"); lua("CLICA('Personagem') rodar(.5)"); tela("d9-personagem"); lua("NS.abrir('opcoes')"); tela("d10-opcoes")
-lua("CLICA('Dungeons e grupo') assert(TEM('Mapa do dgfneer nas dungeons'))")
+lua("CLICA('Dungeons e grupo') assert(TEM('Mapa do dgfneer (dungeons e raids)'))")
 lua("NS.abrir('dungeons') AuctionFrame:Show() evento('AUCTION_HOUSE_SHOW') rodar(1) assert(NS.aberta=='vender','a AH abre na parte dela')")

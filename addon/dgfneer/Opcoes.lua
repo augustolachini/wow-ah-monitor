@@ -20,7 +20,7 @@ function D.opcoes()
     sn("dDes", TR"Desencantar na dica", TR"Quanto rendem, em média, os materiais. Não confere se o item pode mesmo ser desencantado."),
     sn("dStats", TR"Stats combinam na dica", TR"Diz se os stats da peça servem juntos para alguma classe."),
     gira("mini", { "mouse", "sempre", "nunca" }, { TR"Com o mouse", TR"Sempre", TR"Nunca" }, TR"Ícone no minimapa", TR"Com o mouse: só aparece quando tu passa o mouse no minimapa. Arraste para mudar de lugar."),
-    { tit = TR"Mapa do dgfneer nas dungeons", exp = TR"Dentro da dungeon, a tecla do mapa (M) abre o nosso, com o caminho. Desligado, abre o do jogo.",
+    { tit = TR"Mapa do dgfneer (dungeons e raids)", exp = TR"Lá dentro, a tecla do mapa (M) abre o nosso, com o caminho. Desligado, abre o do jogo.",
       ler = function(c) return c.mapaJogo and TR"Não" or TR"Sim", not c.mapaJogo end, troca = function(c) c.mapaJogo = not c.mapaJogo or nil; D.P.tecla() end },
     { tit = TR"Atualizar pelo site (extra)", exp = TR"Precisa de um programa à parte, o \"Jogar com dgfneer\", na pasta do addon. Sem ele, use Atualizar preços.",
       ler = function() return D.extra() and TR"Sim" or TR"Não", D.extra() end, troca = function(c) c.extra = not D.extra(); if not c.extra then D.ajuda = nil end end },
@@ -30,7 +30,7 @@ function D.opcoes()
     { tit = TR"Visual", exp = TR"Blizzard usa as cores e as peças do próprio jogo. Trocar recarrega a tela.", ler = function(c) return c.blizz and "Blizzard" or "dgfneer", c.blizz end, troca = function(c)
       if InCombatLockdown() or D.scan.est ~= "parado" then return D.msg(TR"Espere o combate ou o scan terminar.") end
       c.blizz = not c.blizz; ReloadUI() end },
-    dg(gira("avisos", { false, "dbm", "todas" }, { TR"Não", TR"Onde falta o DBM", TR"Em todas" }, TR"Avisos de boss nas dungeons", TR"O que fazer na hora do golpe, com barras de tempo. Funciona com ou sem o DBM instalado."), function() D.A.exemplo() end),
+    dg(gira("avisos", { false, "dbm", "todas" }, { TR"Não", TR"Onde falta o DBM", TR"Em todas" }, TR"Avisos de boss (dungeons e raids)", TR"O que fazer na hora do golpe, com barras de tempo. Funciona com ou sem o DBM instalado."), function() D.A.exemplo() end),
     dg(gira("cc", { false, "auto", "party" }, { TR"Não", TR"No meu grupo", TR"Só na party" }, TR"Avisar que não posso agir", TR"Stun, fear, silence, sheep: o grupo lê em inglês. No meu grupo: party, raid ou battleground, onde tu estiver."), function() D.G.exemplo() end),
   }
 end

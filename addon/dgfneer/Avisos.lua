@@ -1,16 +1,19 @@
--- Avisos de boss nas dungeons: o que fazer na hora em que o boss conjura, e a barra da próxima vez.
+-- Avisos de boss nas dungeons e raids: o que fazer na hora em que o boss conjura, e a barra da próxima vez.
 -- Os tempos são aprendidos no próprio jogo: o menor intervalo já visto entre duas vezes. Desligado de fábrica.
 local _, D = ...
 local TR, T = D.L, D.T
 local K = T.cor
 local P = D.P
 local A = { barras = {} }; D.A = A
-local FAZ = D.tab({ I = TR"INTERROMPA: %s", F = TR"SAIA DE CIMA: %s", B = TR"DE COSTAS PARA O GRUPO: %s", R = TR"AFASTE-SE: %s", L = TR"ESCONDA-SE: %s", E = TR"ESPALHEM: %s", J = TR"FIQUEM JUNTOS: %s",
+local FAZ = D.tab({ I = TR"INTERROMPA: %s", F = TR"SAIA DE CIMA: %s", B = TR"DE COSTAS PARA O GRUPO: %s", R = TR"AFASTE-SE: %s", L = TR"ESCONDA-SE: %s", V = TR"ESCONDA-SE: %s", W = TR"ENTRE NO BLACK HOLE: %s", E = TR"ESPALHEM: %s", J = TR"FIQUEM JUNTOS: %s",
   C = TR"CUIDADO COM O MEDO: %s", H = TR"CURE O TANK: %s", P = TR"PARE DE BATER: %s", G = TR"COSTAS NA PAREDE: %s", D = TR"DISPEL EM %s: %s", A = TR"MATE PRIMEIRO: %s", K = TR"MATE PRIMEIRO: %s" })
 local VERM, LAR, AZUL = { 1, .30, .22 }, { 1, .82, 0 }, { .35, .80, 1 }
 local DBM = { "DBM-Party-Vanilla", "DBM-Party-BC", "DBM-Party-WotLK" }
-function A.temDBM(e) return IsAddOnLoaded("DBM-Core") and IsAddOnLoaded(DBM[e]) and true or false end
-function A.vale(d) local m = D.db.cfg.avisos; return d and m and (m == "todas" or not A.temDBM(d.e)) or false end
+-- raids: o módulo do DBM de cada mapa
+local RAIDS = { [309] = "ZG", [409] = "MC", [469] = "BWL", [509] = "AQ20", [531] = "AQ40", [532] = "Karazhan", [565] = "Outlands", [544] = "Outlands", [548] = "Serpentshrine", [550] = "TheEye", [534] = "Hyjal", [564] = "BlackTemple", [568] = "ZulAman", [580] = "Sunwell",
+  [249] = "Onyxia", [533] = "Naxx", [603] = "Ulduar", [615] = "ChamberOfAspects", [616] = "EyeOfEternity", [624] = "VoA", [631] = "Icecrown", [649] = "Coliseum", [724] = "ChamberOfAspects" }
+function A.temDBM(d) return IsAddOnLoaded("DBM-Core") and IsAddOnLoaded(d.rd and "DBM-" .. (RAIDS[d.m] or "") or DBM[d.e]) and true or false end
+function A.vale(d) local m = D.db.cfg.avisos; return d and m and (m == "todas" or not A.temDBM(d)) or false end
 
 -- ===== tela =====
 local q
@@ -68,7 +71,7 @@ local function codigos(b)
   for x in (b.d .. ";"):gmatch("([^;]+);") do
     local c, t = x:match("^(%u):(.+)$")
     if c == "K" or c == "A" then o.ini[#o.ini + 1] = { c, t }
-    elseif c and c ~= "T" and c ~= "N" then for n in (t:gsub(" / ", ", ") .. ", "):gmatch("(.-), ") do o[n] = c end end
+    elseif c and c ~= "T" and c ~= "N" then local pt, en = t:match("^(.-)|(.*)$"); t = D.db.cfg.en and en or pt or t; for n in (t:gsub(" / ", ", ") .. ", "):gmatch("(.-), ") do o[n] = c end end
   end
   CD[b] = o; return o
 end
@@ -93,7 +96,7 @@ local function conta(n, id)
 end
 local function avisa(c, n, quem)
   local t = GetTime(); if L.grito[c .. n] and t - L.grito[c .. n] < 2.5 then return end; L.grito[c .. n] = t
-  A.grita(c == "D" and FAZ.D:format(quem or "?", n) or FAZ[c]:format(n), (c == "I" or c == "F") and VERM or LAR, c == "I" or c == "F" or c == "L" or c == "R" or c == "P")
+  A.grita(c == "D" and FAZ.D:format(quem or "?", n) or FAZ[c]:format(n), (c == "I" or c == "F") and VERM or LAR, c == "I" or c == "F" or c == "L" or c == "V" or c == "W" or c == "R" or c == "P")
 end
 D.em("COMBAT_LOG_EVENT_UNFILTERED", function(_, ev, de, _, _, para, nomePara, _, id, n)
   if not D.db or not D.db.cfg.avisos or not P.dentro then return end

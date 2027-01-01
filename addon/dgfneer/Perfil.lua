@@ -274,6 +274,7 @@ D.tela("perfil", TR"Meu perfil", TR"Meu perfil", function(f)
   q = T.quadro(f, f.w, 212, K.sup, K.linha, 12); q:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
   q.nome = T.texto(q, 18); q.nome:SetPoint("TOPLEFT", q, "TOPLEFT", 20, -14)
   q.sub = T.texto(q, 12, K.mudo); q.sub:SetPoint("TOPLEFT", q, "TOPLEFT", 20, -38)
+  local mb = T.botao(q, 150, 28, TR"Onde melhorar", function() D.P.melhorias() end); mb:SetPoint("TOPRIGHT", q, "TOPRIGHT", -16, -14); mb.dica = TR"Dungeons com peças melhores do que as tuas, para os teus talentos."
   info = {}
   for i, n in ipairs({ TR"Talentos", TR"Profissões", TR"Ouro", TR"Bag", TR"Banco", TR"Vai junto" }) do
     local y = -42 - i * 23

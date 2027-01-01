@@ -2,7 +2,7 @@
 ## Title: |cff2fb8b6dgfneer|r
 ## Notes: Auction House com preço normal, lucro por unidade, scan com histórico e sinais de compra e venda.
 ## Author: Augusto
-## Version: 0.17.0
+## Version: 0.18.0
 ## OptionalDeps: dgfneer_historico, DBM-Core
 ## SavedVariables: DGFNEER_DB
 
@@ -36,6 +36,8 @@ Listas.lua
 TelaScan.lua
 DungeonsDados.lua
 Dungeons.lua
+MelhoriasDados.lua
+Melhorias.lua
 Avisos.lua
 ControleDados.lua
 Grupo.lua
