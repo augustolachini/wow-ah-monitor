@@ -127,6 +127,11 @@ function T.icone(f, tam)
   return x
 end
 
+-- brilho verde em volta do ícone: esta peça melhora a build (o mesmo que o jogo põe no item equipado)
+function T.brilho(f, ic, tam)
+  local x = f:CreateTexture(nil, "OVERLAY"); x:SetTexture("Interface\\Buttons\\UI-ActionButton-Border"); x:SetBlendMode("ADD"); x:SetVertexColor(.2, 1, .2, 1); x:SetWidth(tam * 1.8); x:SetHeight(tam * 1.8); x:SetPoint("CENTER", ic, "CENTER", 0, 0); return x
+end
+
 -- botão do jogo em 3 pedaços. Vermelho faz algo; caixa escura que acende em dourado é escolha (quem usa :Liga); cinza está desligado
 local BU = { { 0, .09375 }, { .09375, .53125 }, { .53125, .625 } }
 -- a arte do botão vermelho tem uma borda vazia em cima e uma sombra embaixo: cresce um tanto para ficar da altura das outras caixas da fila

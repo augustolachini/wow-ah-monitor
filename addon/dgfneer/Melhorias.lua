@@ -150,17 +150,22 @@ end
 -- lista de dungeons (ou raids), cada dificuldade numa linha: { d, dif, nomeDif, lo, hi, l = peças, n, g = ganho somando a melhor de cada lugar, agora }
 -- ficam dentro da capital inimiga (1 Alliance, 2 Horde podem entrar)
 local CIDADE, MAX = { ["ragefire-chasm"] = 2, stockade = 1 }, 10
-function M.lista(arv, raid)
-  local b = M.build(arv); if not b then return {}, nil end
+-- devolve a conta de uma peça (nil se não melhora), a build e o que está vestido
+function M.olha(arv)
+  local b = M.build(arv); if not b then return function() end end
   local nv, fac = UnitLevel("player") or 1, UnitFactionGroup("player") == "Horde" and 2 or 1
-  local c, conta, o = M.corpo(b, nv), {}, {}
-  local function ve(id)
+  local c, conta = M.corpo(b, nv), {}
+  return function(id)
     local r = conta[id]; if r == nil then
       r = false; local x = M.peca(id); if x and M.usa(x, b, nv, fac) then local g, i, sai = M.ganho(x, b, nv, c); if g then r = { id = id, x = x, nome = x.nome, g = g, i = i, sai = sai, req = x.req } end end
       conta[id] = r
     end
     return r or nil
-  end
+  end, b, c
+end
+function M.lista(arv, raid)
+  local ve, b, c = M.olha(arv); if not b then return {}, nil end
+  local nv, fac, o = UnitLevel("player") or 1, UnitFactionGroup("player") == "Horde" and 2 or 1, {}
   for _, d in ipairs(D.dg) do if (d.rd and true or false) == (raid and true or false) and (CIDADE[d.id] or fac) == fac then
     for _, f in ipairs(P.difs(d)) do
       local lo, hi = d.lo, d.hi; if not d.rd and f[1] == 2 then lo = d.e == 2 and 70 or 80; hi = lo end
@@ -187,6 +192,7 @@ end
 local v = { todas = {} }; M.v = v
 local LADO = { TR"Cabeça", TR"Pescoço", TR"Ombros", "", TR"Peito", TR"Cintura", TR"Pernas", TR"Pés", TR"Pulsos", TR"Mãos", TR"Anel", TR"Anel", "Trinket", "Trinket", TR"Capa", TR"Arma", TR"Mão esquerda", TR"À distância" }
 local function pc(x, g) return not x and string.format("+%.0f pts", g) or x > 3 and ">300%" or (x >= .0995 and string.format("+%.0f%%", x * 100) or (string.format("+%.1f%%", math.max(.1, x * 100)):gsub("%.", D.db.cfg.en and "." or ","))) end
+function M.pct(r, c) return pc(c.tot > 0 and r.g / c.tot, r.g) end
 local function titulo(x) return x.d.n .. ((x.d.rd or x.dif > 1) and " " .. x.nomeDif or "") end
 local function pintaDir()
   local x = v.sel; v.dir:Dados(x and x.l or {}, true)

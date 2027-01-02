@@ -2,7 +2,7 @@
 ## Title: |cff2fb8b6dgfneer|r
 ## Notes: Auction House com preço normal, lucro por unidade, scan com histórico e sinais de compra e venda.
 ## Author: Augusto
-## Version: 0.19.4
+## Version: 0.19.5
 ## OptionalDeps: dgfneer_historico, DBM-Core
 ## SavedVariables: DGFNEER_DB
 

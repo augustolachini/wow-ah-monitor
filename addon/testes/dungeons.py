@@ -57,8 +57,8 @@ lua("UnitLevel=function() return 80 end dgfneerMapa:Hide() INSTANCIA={'Kalimdor'
 lua("CLICA('Todas') rodar(.3) assert(#V.lista.dados==23,#V.lista.dados)"); tela("r2-todas")
 lua("V.lista.ini=12 V.lista:Mostra() rodar(.2)"); tela("r2-todas-fim")
 lua("V.busca.e:SetText('Ragnaros') V.busca.e.muda() assert(TEM('1 resultado')) V.busca.e:SetText('kar') V.busca.e.muda() rodar(.2)"); tela("r3-busca")
-lua("CLICA('Dungeons') assert(not V.raid) CLICA('Raids') NS.dungeon(P.porId['icecrown-citadel']) CLICA('Loot') local n=#V.loot.dados CLICA('25 Heroic') rodar(.2) assert(#V.loot.dados>0 and #V.loot.dados<n) for _,x in ipairs(V.loot.dados) do assert(math.floor(x.m/8)%2==1) end"); tela("r4-loot")
-lua("local d=P.porId['mechanar'] NS.dungeon(d) CLICA('Loot') assert(TEM('Sem loot anotado') and not ACHA('Heroic')) NS.dungeon(d,d.ordem[d.nrota]) CLICA('Loot') CLICA('Heroic') rodar(.2)"); tela("r5-loot-heroic")
+lua("CLICA('Dungeons') assert(not V.raid) CLICA('Raids') NS.dungeon(P.porId['icecrown-citadel']) CLICA('Loot') local n=#V.loot.dados CLICA('25 Heroic') rodar(.2) assert(#V.loot.dados>0 and #V.loot.dados<n) for _,x in ipairs(V.loot.dados) do assert(x.b.quest or math.floor(x.m/8)%2==1) end"); tela("r4-loot")
+lua("local d=P.porId['mechanar'] NS.dungeon(d,d.ordem[1]) CLICA('Loot') assert(TEM('Sem loot anotado') and not ACHA('Heroic')) NS.dungeon(d,d.ordem[d.nrota]) CLICA('Loot') CLICA('Heroic') rodar(.2)"); tela("r5-loot-heroic")
 lua("NS.dungeon(P.porId['molten-core']) CLICA('Quests') rodar(.2)"); tela("r6-quests")
 lua("CLICA('Como chegar') rodar(.2)"); tela("r7-ir")
 lua("NS.dungeon(P.porId['naxxramas']) CLICA('Como chegar') rodar(.2)"); tela("r7b-ir")
@@ -135,3 +135,8 @@ INSTANCIA={'Dire Maul','party',1} evento('PLAYER_ENTERING_WORLD') local X=P.X as
 local n=0 for _,p in ipairs(X.pp) do if (p.x+100)^2+(p.y+405)^2<1600 then n=n+1 end end assert(n>10,'procura na sala do meio '..n)
 assert(#NS.db.dgLog>0 and NS.db.dgLog[#NS.db.dgLog]:find('teleporte'),'registro') IsPartyLFG=nil GetLFGProposal=nil""")
 print("teleporte ok")
+
+# registro real do usuário (01/01/2027, 20:25): na troca de área a medida parou um instante e um NPC de outro canto puxou a seta 200 jardas
+lua("""PORTA(429,'Feralas',-4028,126,nil,'dm-east') local X=P.X X.sem=0 X.perto=true X.medido=false local a=NS.posAgora() local x,y=a.x,a.y local id for i,l in pairs(X.G.n) do local q,w=l:match('^(%-?%d+),(%-?%d+),%-?%d+%s*$') if q and (q-x)^2+(w-y)^2>22500 then id=i break end end assert(id,'npc longe')
+DIST=5 ALVO={target=string.format('0xF130%06X000001',id)} evento('PLAYER_TARGET_CHANGED') for i=1,4 do X.passo(.3) end a=NS.posAgora() assert((a.x-x)^2+(a.y-y)^2<400,'pulou') ALVO=nil""")
+print("pulo ok")

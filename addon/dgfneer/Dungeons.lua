@@ -443,7 +443,7 @@ local LARG, CAIXA = 207, 190
 local ABAS = { { "mapa", TR"Mapa" }, { "loot", TR"Loot" }, { "quests", TR"Quests" }, { "ir", TR"Como chegar" } }
 local ECOR, ETXT = { H.bom, "|cffffd100", H.txt, H.ruim, H.mudo, H.mudo }, { TR"Feita|r", TR"No log|r", TR"Pode pegar|r", TR"Falta outra antes|r", TR"Nível baixo|r", TR"conferindo...|r" }
 local EST = setmetatable({}, { __index = function(_, k) return ECOR[k] .. D.L(ETXT[k]) end })
-local function lado(d) local o = {}
+local function lado(d) local o = {}; if v.aba == "loot" then o[1] = { tudo = true } end
   for k, b in ipairs(d.ordem) do if k == d.nrota + 1 then o[#o + 1] = { titulo = TR"Raros e opcionais" } end; o[#o + 1] = { b = b } end
   return o
 end
@@ -478,25 +478,49 @@ local function pintaLista()
   v.bd:Liga(not v.raid and livre); v.br:Liga(v.raid and livre)
   local l, q = linhas(), 0; for _, x in ipairs(l) do if x.d then q = q + 1 end end; v.lista:Dados(l, true); v.res:SetText(q .. (not livre and (q == 1 and TR" resultado" or TR" resultados") or v.raid and (q == 1 and " raid" or " raids") or q == 1 and " dungeon" or " dungeons") .. (v.filtro == 0 and v.busca.e:GetText() == "" and TR" para o teu nível" or ""))
 end
+-- na dica da peça: de quem cai, o ganho e a que ela substitui
+function v.linhaUp(tt, u, b, dif)
+  tt:AddLine(b.quest and TR"Recompensa da quest: " .. b.quest.nome or TR"Cai de: " .. b.n .. (dif and not b.quest and #P.difs(v.d) > 1 and " (" .. dif .. ")" or ""), 1, 1, 1); if not u then return end
+  tt:AddLine(TR"Melhora a tua build: " .. D.M.pct(u, v.co) .. (u.req > (UnitLevel("player") or 1) and ", " .. TR"no nível " .. u.req or ""), .37, .82, .51)
+  tt:AddLine(u.sai and TR"No lugar de: " .. u.sai.nome or TR"Hoje este lugar está vazio", .37, .82, .81)
+end
 local W_LOOT, pintaLoot = 640, nil
+-- tipo da peça: lugar e material, ou lugar e arma
+local PANO, ARMA = { "Cloth", "Leather", "Mail", "Plate" }, { [0] = "Axe", "Axe", "Bow", "Gun", "Mace", "Mace", "Polearm", "Sword", "Sword", [10] = "Staff", [13] = "Fist Weapon", [15] = "Dagger", [16] = "Thrown", [18] = "Crossbow", [19] = "Wand", [20] = "Fishing Pole" }
+function P.tipoItem(x)
+  local p, l = D.M.peca(x.id), P.lugar(x.s); local t = p and (p.cl == 2 and ARMA[p.sub] or p.cl == 4 and x.s ~= 16 and PANO[p.sub]) or nil
+  if l == "" then local _, _, _, _, _, tipo, sub = GetItemInfo(x.id); return sub and sub ~= "" and sub or tipo or "" end
+  return t and t ~= l and l .. "  " .. H.mudo .. t .. "|r" or l
+end
+-- o que cada boss tem de melhor para a build em uso, na dificuldade escolhida
+local function melhoras()
+  local ve, b, c = D.M.olha(); v.ve, v.bu, v.co, v.up = ve, b, c, {}; if not b then return end
+  for _, z in ipairs(v.d.b) do if z.f ~= "e" then for _, x in ipairs(P.loot(z)) do if not v.dif or tem(x.m, v.dif) then local r = ve(x.id); if r and (not v.up[z] or r.g > v.up[z].g) then v.up[z] = r end end end end end
+end
 function pintaLoot()
   local d, b, o = v.d, v.pn.b, {}
   local l = P.difs(d); local certo; for _, x in ipairs(l) do if x[1] == v.dif then certo = true end end; if not certo then v.dif = nil end
-  for _, x in ipairs(P.loot(b)) do if not v.dif or tem(x.m, v.dif) then x.p = nil; if D.r then x.p = D.preco(x.id) end; o[#o + 1] = x end end
+  melhoras(); local nl = 0
+  for _, z in ipairs(v.tudo and d.ordem or { b }) do for _, x in ipairs(P.loot(z)) do nl = nl + 1; if not v.dif or tem(x.m, v.dif) then x.p = nil; if D.r then x.p = D.preco(x.id) end; x.b, x.up = z, z.f ~= "e" and v.ve(x.id) or nil; o[#o + 1] = x end end end
+  if v.tudo then for _, q in ipairs(P.quests(d)) do if P.estado(q) ~= 1 then local z; for _, id in ipairs(q.premio) do
+    local c, s, n = (D.dgItem[id] or "1,0,?"):match("^(%d+),(%d+),(.*)$"); z = z or { n = "Quest: " .. q.nome, quest = q }
+    nl = nl + 1; o[#o + 1] = { id = id, q = tonumber(c), s = tonumber(s), nome = n, m = 1, b = z, up = v.ve(id), p = D.r and D.preco(id) or nil }
+  end end end end
   -- botões de dificuldade, da direita para a esquerda
-  local xx, n = 12, #l > 1 and #P.loot(b) > 0 and #l + 1 or 0
+  local xx, n = 12, #l > 1 and nl > 0 and #l + 1 or 0
   for i = math.max(n, #v.db), 1, -1 do
-    local z = v.db[i]; if not z then z = T.botao(v.qloot, 60, 24, "", function(s) v.dif = s.k; v.loot.ini = 1; pintaLoot() end); v.db[i] = z end
+    local z = v.db[i]; if not z then z = T.botao(v.qloot, 60, 24, "", function(s) v.dif = s.k; v.loot.ini = 1; pintaLoot(); v.esq:Mostra() end); v.db[i] = z end
     if i > n then z:Hide() else local x = l[i - 1]; z.k = x and x[1] or nil; z:Texto(x and x[2] or TR"Todas"); z:SetWidth(math.max(44, z.t:GetStringWidth() + 22)); z:ClearAllPoints(); z:SetPoint("TOPRIGHT", v.qloot, "TOPRIGHT", -xx, -10); xx = xx + z:GetWidth() + 5; z:Liga(v.dif == z.k); z:Show() end
   end
-  v.loot.vazio:SetText(#P.loot(b) == 0 and TR"Sem loot anotado para este boss." or TR"Sem itens anotados para este boss nesta dificuldade.")
-  v.lt:SetWidth(W_LOOT - xx - 20); v.lt:SetText(b.n); v.loot:Dados(o, true); v.ls:SetText(TR"Passe o mouse para ver o item. Botão direito: ver na AH.")
+  v.loot.vazio:SetText(nl == 0 and TR"Sem loot anotado para este boss." or TR"Sem itens anotados para este boss nesta dificuldade.")
+  v.lt:SetWidth(W_LOOT - xx - 20); v.lt:SetText(v.tudo and TR"Todos os itens" or b.n); v.loot:Dados(o, true); v.ls:SetText((v.bu and TR"Melhora: ganho para a tua build, " .. v.bu.nomes[v.bu.k] .. ".  " or "") .. TR"Botão direito: ver na AH.")
 end
 local function pintaQuests()
   local o = {}
   local function junta(q, n, vi)
     if vi[q.id] then return end; vi[q.id] = true
-    o[#o + 1] = { q = q, n = n, e = P.estado(q) }
+    local z = { q = q, n = n, e = P.estado(q), ups = {} }; o[#o + 1] = z
+    for i, id in ipairs(q.premio) do local r = z.e ~= 1 and v.ve(id) or nil; z.ups[i] = r or false; if r and (not z.up or r.g > z.up.g) then z.up = r end end
     if v.qa == q.id or n > 0 then for _, a in ipairs(q.antes) do local z = P.quest(a); if z and P.minha(z) and n < 12 then junta(z, n + 1, vi) end end end
   end
   for _, q in ipairs(P.quests(v.d)) do junta(q, 0, {}) end
@@ -525,13 +549,14 @@ end
 local function aba(k)
   v.aba = k or v.aba
   for n, x in pairs(v.cx) do if n == v.aba then x:Show() else x:Hide() end; v.ab[n]:Liga(n == v.aba) end
-  if v.aba == "loot" then pintaLoot() elseif v.aba == "quests" then pedirQuests(); pintaQuests() elseif v.aba == "ir" then pintaIr() end
+  if v.aba == "loot" then pintaLoot() else melhoras() end
+  if v.aba == "loot" then elseif v.aba == "quests" then pedirQuests(); pintaQuests() elseif v.aba == "ir" then pintaIr() end
   if v.aba ~= "mapa" then v.pn.m:Para() end
   if v.aba == "mapa" or v.aba == "loot" then v.ce:Show(); v.cb:Show() else v.ce:Hide(); v.cb:Hide() end
   v.esq:Dados(lado(v.d), true)
 end
 local function abre(d, b, anda)
-  local novo = v.d ~= d; v.d, v.qz = d, nil; if novo then v.qa = nil; v.dif = P.dentro == d and P.dif or nil; v.quests.ini, v.loot.ini, v.esq.ini = 1, 1, 1 end
+  local novo = v.d ~= d; v.d, v.qz = d, nil; if novo then v.qa = nil; v.dif = P.dentro == d and P.dif or nil; v.quests.ini, v.loot.ini, v.esq.ini = 1, 1, 1 end; if b then v.tudo = nil elseif novo then v.tudo = true end
   v.li:Hide(); v.mf:Hide(); v.det:Show(); v.nome:SetText(d.n); v.nv:SetText(TR"Nível " .. faixa(d) .. "  ·  " .. EXP[d.e] .. (d.rd and "  ·  Raid " .. P.resumoDif(d) or d.e > 1 and "  ·  Heroic " .. (d.e == 2 and 70 or 80) or ""))
   v.pn.Abre(d, b, anda); aba()
 end
@@ -581,15 +606,18 @@ D.tela("dungeons", "Dungeons", "Dungeons", function(f)
   v.ce = ce; local cb = T.quadro(det, LARG, CAIXA, K.sup, K.linha, 12); cb:SetPoint("BOTTOMLEFT", det, "BOTTOMLEFT", 0, 0); v.cb = cb
   local med = T.texto(ce, 12, K.txt); med:Hide()
   local function nomeB(b) return b.n .. (P.tipo(b) and "  " .. H.mudo .. P.tipo(b) .. "|r" or "") end
-  local function duas(b) med:SetText(nomeB(b)); return med:GetStringWidth() > LARG - 49 end
-  v.esq = T.lista(ce, LARG - 12, f.a - 36 - CAIXA - 6 - 16, function(x) return x.titulo and 22 or duas(x.b) and 38 or 27 end, function(r)
+  local function duas(b) med:SetText(nomeB(b)); return med:GetStringWidth() > LARG - 49 - (v.up and v.up[b] and 26 or 0) end
+  v.esq = T.lista(ce, LARG - 12, f.a - 36 - CAIXA - 6 - 16, function(x) return x.titulo and 22 or x.b and duas(x.b) and 38 or 27 end, function(r)
+    local i = CreateFrame("Button", nil, r); i:SetWidth(20); i:SetHeight(20); i:SetPoint("RIGHT", r, "RIGHT", -6, 0); i.ic = T.icone(i, 20); i.ic:SetPoint("CENTER", i, "CENTER", 0, 0); i:Hide(); r.up = i
+    i:SetScript("OnEnter", function(s) local u = s.u; D.dicaItem(s, u.id, u.nome, nil, function(tt) v.linhaUp(tt, u, s.b) end) end); i:SetScript("OnLeave", function() GameTooltip:Hide() end); i:SetScript("OnClick", function() v.tudo = nil; v.pn.sel(i.b); v.pn.m:Mostra(v.d, i.b.rt and i.b or nil); v.loot.ini = 1; aba("loot") end)
     r.nu = T.texto(r, 12, K.acento, "RIGHT"); r.nu:SetPoint("RIGHT", r, "LEFT", 22, 0); r.n = T.texto(r, 12, K.txt, "LEFT", LARG - 48); r.n:SetHeight(13); r.n:SetPoint("LEFT", r, "LEFT", 28, 0)
     r.ti = T.texto(r, 11, K.mudo2); r.ti:SetPoint("LEFT", r, "LEFT", 6, 0)
     r.entra = function(s) local b = s.dado.b; if b then GameTooltip:SetOwner(s, "ANCHOR_RIGHT"); GameTooltip:SetText(b.n, 1, .82, 0); for _, z in ipairs(P.dicas(b)) do GameTooltip:AddLine(z, 1, 1, 1, 1) end; GameTooltip:Show() end end
   end, function(r, x)
-    local b = x.b; r.ti:SetText(x.titulo or ""); r.nu:SetText(b and b.num or ""); r.n:SetText(b and (P.morto(b) and H.mudo or "") .. b.n .. (P.tipo(b) and "  " .. H.mudo .. P.tipo(b) .. "|r" or "") .. (P.morto(b) and "|r" or "") or "")
-    r.n:SetHeight(b and duas(b) and 26 or 13); r:Fundo(b and v.pn.b == b and K.acentof or K.nada)
-  end, function(x) if x.b then if v.aba == "loot" then v.pn.sel(x.b); v.pn.m:Mostra(v.d, x.b.rt and x.b or nil); pintaLoot() else v.pn.escolhe(x.b); if v.aba ~= "mapa" then aba("mapa") end end; v.esq:Mostra() end end)
+    local b = x.b; local u = b and v.up and v.up[b]; if u then r.up.u, r.up.b = u, b; r.up.ic:SetTexture(D.icone(u.id)); r.up:Show() else r.up:Hide() end
+    r.n:SetWidth(LARG - 48 - (u and 26 or 0)); r.ti:SetText(x.titulo or ""); r.nu:SetText(b and b.num or ""); r.n:SetText(b and (P.morto(b) and H.mudo or "") .. b.n .. (P.tipo(b) and "  " .. H.mudo .. P.tipo(b) .. "|r" or "") .. (P.morto(b) and "|r" or "") or x.tudo and TR"Todos os itens" or "")
+    r.n:SetHeight(b and duas(b) and 26 or 13); r:Fundo((x.tudo and v.tudo or b and v.pn.b == b and not (v.tudo and v.aba == "loot")) and K.acentof or K.nada)
+  end, function(x) if x.tudo then v.tudo = true; v.loot.ini = 1; pintaLoot(); v.esq:Mostra() elseif x.b then if v.aba == "loot" then v.tudo = nil; v.loot.ini = 1; v.pn.sel(x.b); v.pn.m:Mostra(v.d, x.b.rt and x.b or nil); pintaLoot() else v.pn.escolhe(x.b); if v.aba ~= "mapa" then aba("mapa") end end; v.esq:Mostra() end end)
   v.esq:SetPoint("TOPLEFT", ce, "TOPLEFT", 6, -8)
   local W, A = f.w - LARG - 8, f.a - 36
   for _, a in ipairs(ABAS) do local q = CreateFrame("Frame", nil, det); q:SetWidth((a[1] == "quests" or a[1] == "ir") and f.w or W); q:SetHeight(A); q:SetPoint("TOPRIGHT", det, "TOPRIGHT", 0, -36); q:Hide(); v.cx[a[1]] = q end
@@ -598,18 +626,29 @@ D.tela("dungeons", "Dungeons", "Dungeons", function(f)
   local q = T.quadro(v.cx.loot, W, A, K.sup, K.linha, 12); q:SetPoint("TOPLEFT", v.cx.loot, "TOPLEFT", 0, 0)
   v.qloot, v.db, W_LOOT = q, {}, W; v.lt = T.texto(q, 15, K.acento, "LEFT", W - 30); v.lt:SetHeight(17); v.lt:SetPoint("TOPLEFT", q, "TOPLEFT", 14, -10); v.ls = T.texto(q, 11, K.mudo); v.ls:SetPoint("TOPLEFT", q, "TOPLEFT", 14, -29)
   v.loot = T.lista(q, W - 16, A - 76, function() return 34 end, function(r)
-    r.ic = T.icone(r, 24); r.ic:SetPoint("LEFT", r, "LEFT", 6, 0); r.n = T.texto(r, 12, K.txt, "LEFT", 280); r.n:SetHeight(13); r.n:SetPoint("LEFT", r, "LEFT", 40, 0)
-    r.t = T.texto(r, 12, K.mudo, "LEFT", 110); r.t:SetHeight(13); r.t:SetPoint("LEFT", r, "LEFT", 332, 0); r.m = T.texto(r, 12, K.mudo); r.m:SetPoint("LEFT", r, "LEFT", 452, 0); r.p = T.texto(r, 12, K.txt, "RIGHT"); r.p:SetPoint("RIGHT", r, "RIGHT", -8, 0)
+    r.ic = T.icone(r, 24); r.ic:SetPoint("LEFT", r, "LEFT", 6, 0); r.ve = T.brilho(r, r.ic, 24); r.n = T.texto(r, 12, K.txt, "LEFT", 196); r.n:SetHeight(13); r.m = T.texto(r, 10, K.mudo2, "LEFT", 196); r.m:SetHeight(11); r.m:SetPoint("LEFT", r, "LEFT", 40, -8)
+    r.t = T.texto(r, 12, K.txt, "LEFT", 138); r.t:SetHeight(13); r.t:SetPoint("LEFT", r, "LEFT", 242, 0); r.b = T.texto(r, 12, K.txt, "LEFT", 122); r.b:SetHeight(28); r.b:SetPoint("LEFT", r, "LEFT", 384, 0)
+    r.g = T.texto(r, 12, K.txt, "RIGHT"); r.g:SetPoint("RIGHT", r, "LEFT", 556, 0)
+    r.entra = function(s) local x = s.dado; D.dicaItem(s, x.id, x.nome, nil, function(tt) v.linhaUp(tt, x.up, x.b, P.ondeCai(v.d, x.m)) end) end
+    r.p = T.texto(r, 12, K.txt, "RIGHT"); r.p:SetPoint("RIGHT", r, "RIGHT", -8, 0)
   end, function(r, x)
-    r.ic:SetTexture(D.icone(x.id)); local c = ITEM_QUALITY_COLORS[x.q]; r.n:SetText(T.raro(c and c.hex or "|cffffffff") .. x.nome .. "|r"); r.t:SetText(P.lugar(x.s)); r.m:SetText(P.ondeCai(v.d, x.m)); r.p:SetText(x.p and D.din(x.p) or H.mudo .. "-|r")
+    r.ic:SetTexture(D.icone(x.id)); local c = ITEM_QUALITY_COLORS[x.q]; r.n:SetText(T.raro(c and c.hex or "|cffffffff") .. x.nome .. "|r"); r.t:SetText(P.tipoItem(x)); local sub = not x.b.quest and #P.difs(v.d) > 1 and P.ondeCai(v.d, x.m) or ""; r.m:SetText(sub); r.n:ClearAllPoints(); r.n:SetPoint("LEFT", r, "LEFT", 40, sub ~= "" and 6 or 0); local nb = x.b.num and x.b.num ~= "" and x.b.num; nb = x.b.quest and H.mudo .. "Quest: |r" .. x.b.quest.nome or (nb and H.kpi .. nb .. ".|r " or "") .. x.b.n; med:SetText(nb); r.b:SetHeight(med:GetStringWidth() > 120 and 28 or 13); r.b:SetText(nb); if x.up then r.ve:Show() else r.ve:Hide() end
+    r.g:SetText(x.up and H.bom .. D.M.pct(x.up, v.co) .. "|r" or H.mudo .. "-|r"); r.p:SetText(x.p and D.din(x.p) or H.mudo .. "-|r")
   end)
   v.loot:SetPoint("TOPLEFT", q, "TOPLEFT", 8, -66); v.loot.vazio:SetText(TR"Sem itens anotados para este boss nesta dificuldade.")
-  v.loot:Titulos("dgloot", { { "Item", function(x) return x.nome end, 1, 40, "LEFT" }, { TR"Onde veste", function(x) return P.lugar(x.s) end, 1, 332, "LEFT" }, { TR"Dificuldade", function(x) return x.m end, 1, 452, "LEFT" }, { TR"Preço na AH", function(x) return x.p end, -1, W - 30, "RIGHT", TR"Só aparece para itens que alguém vende na AH." } })
+  v.loot:Titulos("dgloot", { { "Item", function(x) return x.nome end, 1, 40, "LEFT" }, { TR"Tipo", function(x) return P.tipoItem(x) end, 1, 242, "LEFT" }, { TR"Boss ou quest", function(x) return x.b.n end, 1, 384, "LEFT" }, { TR"Melhora", function(x) return x.up and x.up.g end, -1, 556, "RIGHT", TR"Quanto a peça melhora o teu equipamento, para a build em uso. Traço: não melhora ou a tua classe não usa." }, { TR"Preço na AH", function(x) return x.p end, -1, W - 30, "RIGHT", TR"Só aparece para itens que alguém vende na AH." } }, nil, { 4, -1 })
   -- quests
   local W0 = W; W = f.w; q = T.quadro(v.cx.quests, W, A, K.sup, K.linha, 12); q:SetPoint("TOPLEFT", v.cx.quests, "TOPLEFT", 0, 0)
   v.qt = T.texto(q, 15, K.acento); v.qt:SetPoint("TOPLEFT", q, "TOPLEFT", 14, -10); local qs = T.texto(q, 11, K.mudo); qs:SetPoint("TOPLEFT", q, "TOPLEFT", 14, -29); qs:SetText(TR"Clique numa quest para ver quais precisam ser feitas antes.")
   v.quests = T.lista(q, W - 16, A - 76, function() return 38 end, function(r)
-    r.n = T.texto(r, 13, K.txt, "LEFT", 480); r.n:SetHeight(14); r.s = T.texto(r, 11, K.mudo, "LEFT", 480); r.s:SetHeight(12)
+    r.n = T.texto(r, 13, K.txt, "LEFT", 280); r.n:SetHeight(14); r.s = T.texto(r, 11, K.mudo, "LEFT", 280); r.s:SetHeight(12)
+    r.pr = {}; for i = 1, 7 do
+      local p = CreateFrame("Button", nil, r); p:SetWidth(22); p:SetHeight(22); p:SetPoint("LEFT", r, "LEFT", 300 + (i - 1) * 27, 0);
+      p.ic = T.icone(p, 22); p.ic:SetPoint("CENTER", p, "CENTER", 0, 0); p.li = T.brilho(p, p.ic, 22); p:RegisterForClicks("LeftButtonUp", "RightButtonUp"); r.pr[i] = p
+      p:SetScript("OnEnter", function(s) D.dicaItem(s, s.id, s.nome, nil, function(tt) v.linhaUp(tt, s.up, { n = "", quest = r.dado.q }) end) end); p:SetScript("OnLeave", function() GameTooltip:Hide() end)
+      p:SetScript("OnClick", function(s, bt) if bt == "RightButton" then return D.naLista(s.id, s.nome) end; if IsModifiedClick() then local l = select(2, GetItemInfo(D.item(s.id))); if l then HandleModifiedItemClick(l) end end end)
+    end
+    r.g = T.texto(r, 12, K.txt)
     r.v = T.texto(r, 12, K.mudo, "RIGHT"); r.v:SetPoint("RIGHT", r, "LEFT", 540, 0); r.e = T.texto(r, 12, K.txt); r.e:SetPoint("LEFT", r, "LEFT", 570, 0)
     r.b = T.botao(r, 62, 24, TR"Onde é", function() v.qz = r.dado.q; aba("ir") end); r.b:SetPoint("RIGHT", r, "RIGHT", -6, 0); r.b.dica = TR"Mostra no mapa quem dá a quest."
     r.entra = function(s) local q = s.dado.q; GameTooltip:SetOwner(s, "ANCHOR_RIGHT"); GameTooltip:SetText(q.nome, 1, .82, 0); GameTooltip:AddLine(EST[s.dado.e]); if q.min > 0 then GameTooltip:AddLine(TR"Pega a partir do nível " .. q.min, .77, .79, .78) end
@@ -617,11 +656,13 @@ D.tela("dungeons", "Dungeons", "Dungeons", function(f)
       if #q.premio > 0 then GameTooltip:AddLine(TR"Recompensas:", .37, .82, .81); for _, a in ipairs(q.premio) do local qu, _, n = (D.dgItem[a] or "1,0,?"):match("^(%d+),(%d+),(.*)$"); local c = ITEM_QUALITY_COLORS[tonumber(qu)]; GameTooltip:AddLine("  " .. (c and c.hex or "") .. n .. "|r", 1, 1, 1) end end
       GameTooltip:Show() end
   end, function(r, x)
-    local q, k = x.q, 10 + math.min(x.n, 5) * 14; r.n:ClearAllPoints(); r.n:SetPoint("TOPLEFT", r, "TOPLEFT", k, -5); r.n:SetWidth(490 - k); r.s:ClearAllPoints(); r.s:SetPoint("TOPLEFT", r, "TOPLEFT", k, -21); r.s:SetWidth(490 - k)
+    local q, k = x.q, 10 + math.min(x.n, 5) * 14; r.n:ClearAllPoints(); r.n:SetPoint("TOPLEFT", r, "TOPLEFT", k, -5); r.n:SetWidth(290 - k); r.s:ClearAllPoints(); r.s:SetPoint("TOPLEFT", r, "TOPLEFT", k, -21); r.s:SetWidth(290 - k)
+    for i, p in ipairs(r.pr) do local id = q.premio[i]; if id then p.id, p.nome, p.up = id, (D.dgItem[id] or "1,0,?"):match("^%d+,%d+,(.*)$"), x.ups[i] or nil; p.ic:SetTexture(D.icone(id)); if p.up then p.li:Show() else p.li:Hide() end; p:Show() else p:Hide() end end
+    r.g:ClearAllPoints(); r.g:SetPoint("LEFT", r, "LEFT", 302 + math.min(7, #q.premio) * 27, 0); r.g:SetText(x.up and H.bom .. D.M.pct(x.up, v.co) .. "|r" or "")
     r.n:SetText((x.n > 0 and H.mudo .. TR"antes: |r" or "") .. q.nome); r.s:SetText((q.quem ~= "" and q.quem or "?") .. (q.zona ~= "" and "  ·  " .. q.zona or "")); r.v:SetText(q.nv > 0 and q.nv or ""); r.e:SetText(EST[x.e]); r.b:Pode(q.x and D.dgZona[q.area] and true or false)
   end, function(x) if x.n == 0 then v.qa = v.qa ~= x.q.id and x.q.id or nil; pintaQuests() end end)
   v.quests:SetPoint("TOPLEFT", q, "TOPLEFT", 8, -66); v.quests.vazio:SetText(TR"Nenhuma quest para a tua facção.")
-  v.quests:Titulos("dgquest", { { "Quest", function(x) return x.n == 0 and x.q.nome or nil end, 1, 10, "LEFT" }, { TR"Nível", function(x) return x.q.nv end, 1, 540, "RIGHT" }, { TR"Situação", function(x) return x.e end, -1, 570, "LEFT" } }, function() v.qa = nil; pintaQuests() end)
+  v.quests:Titulos("dgquest", { { "Quest", function(x) return x.n == 0 and x.q.nome or nil end, 1, 10, "LEFT" }, { TR"Recompensas", function(x) return x.up and x.up.g end, -1, 300, "LEFT", TR"Verde: melhora o teu equipamento, para a build em uso. Passe o mouse para ver a peça." }, { TR"Nível", function(x) return x.q.nv end, 1, 540, "RIGHT" }, { TR"Situação", function(x) return x.e end, -1, 570, "LEFT" } }, function() v.qa = nil; pintaQuests() end)
   -- como chegar
   q = v.cx.ir; local zw = math.min(W - 220, fl(A * 1.5)); local cw = W - zw - 16; v.zt = T.texto(q, 15, K.acento, "LEFT", cw); v.zt:SetPoint("TOPLEFT", q, "TOPLEFT", zw + 16, -2); v.zs = T.texto(q, 12, K.txt, "LEFT", cw); v.zx, v.zw = zw + 16, cw
   v.zm = P.mapa(q, zw, fl(zw / 1.5)); v.zm:SetPoint("TOPLEFT", q, "TOPLEFT", 0, 0); v.zp = {}
@@ -637,6 +678,7 @@ end, function()
 end)
 D.telas.dungeons.frase = function() return P.dentro and TR"Tu está em " .. P.dentro.n .. TR". O mapa também abre com a tecla " .. P.nomeTecla() .. "." or v.mel and not v.d and TR"Escolha uma dungeon para ver as peças melhores para a tua build." or TR"Escolha uma dungeon ou raid e clique num boss: a luz mostra o caminho até ele." end
 local SLOT = { "INVTYPE_HEAD", "INVTYPE_NECK", "INVTYPE_SHOULDER", "INVTYPE_BODY", "INVTYPE_CHEST", "INVTYPE_WAIST", "INVTYPE_LEGS", "INVTYPE_FEET", "INVTYPE_WRIST", "INVTYPE_HAND", "INVTYPE_FINGER", "INVTYPE_TRINKET", "INVTYPE_WEAPON", "INVTYPE_SHIELD", "INVTYPE_RANGED", "INVTYPE_CLOAK", "INVTYPE_2HWEAPON", "INVTYPE_BAG", "INVTYPE_TABARD", "INVTYPE_CHEST", "INVTYPE_WEAPONMAINHAND", "INVTYPE_WEAPONOFFHAND", "INVTYPE_HOLDABLE", nil, "INVTYPE_THROWN", "INVTYPE_RANGED", nil, "INVTYPE_RELIC" }
+function P.telaLoot() return v.loot end; function P.telaQuests() return v.quests end
 function P.lugar(s) return SLOT[s] and _G[SLOT[s]] or "" end
 
 -- ===== dentro da dungeon =====
