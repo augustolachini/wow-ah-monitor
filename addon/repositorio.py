@@ -173,6 +173,18 @@ def git(*a, check=True):
     return r
 
 
+def lancar():
+    """Cria a versão em Releases, com o zip e o trecho dela em NOVIDADES.md. Se já existe, não mexe; se falhar, o envio do código já foi feito."""
+    gh, v, repo = str(Path.home() / "miniconda3/envs/astronomia/bin/gh"), "v" + versao(), "augustolachini/wow-ah-monitor"
+    if subprocess.run([gh, "release", "view", v, "--repo", repo], capture_output=True).returncode == 0:
+        return print("Release", v, "já existe")
+    novo = re.search(rf"## {re.escape(versao())} .*?\n(.*?)(?=\n## |\Z)", paginas()["addon/NOVIDADES.md"], re.S)[1].strip()
+    nota = f"{novo}\n\n**Instalar:** feche o WoW, baixe o `dgfneer.zip` abaixo e copie as duas pastas para `Interface/AddOns`.\n"
+    ponta = git("rev-parse", "HEAD").stdout.strip()
+    r = subprocess.run([gh, "release", "create", v, str(RAIZ / "outputs/dgfneer.zip"), "--repo", repo, "--target", ponta, "--title", f"dgfneer {versao()}", "--notes", nota], capture_output=True, text=True)
+    print("Release:", r.stdout.strip() or r.stderr.strip())
+
+
 if __name__ == "__main__":
     print(copiar(), "arquivos em", DEST)
     if "--enviar" in sys.argv:
@@ -181,3 +193,4 @@ if __name__ == "__main__":
             git("commit", "-q", "-m", f"dgfneer {versao()}", "--", "addon", "README.md")
         git("push", "-q", "origin", "main")
         print("Enviado: https://github.com/augustolachini/wow-ah-monitor/tree/main/addon")
+        lancar()
