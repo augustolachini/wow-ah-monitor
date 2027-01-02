@@ -90,12 +90,12 @@ D.em("AUCTION_ITEM_LIST_UPDATE", function() if at and at.enviado then at.chegou 
 hooksecurefunc("QueryAuctionItems", function() if not nosso then C.pagina = nil; C.ultimo = GetTime() end end)
 D.quer("ah", function(aberta) if not aberta then fila, C.pagina, assAnt = {}, nil, nil; if at then falha(at, TR"A Auction House foi fechada.") end end end)
 
--- procura um item pelo nome e devolve todos os anúncios do id; prog(pág, total) opcional
-function C.buscar(nome, id, dono, fim, prog)
+-- procura um item pelo nome e devolve todos os anúncios do id; prog(pág, total) opcional; donos = true espera o nome dos vendedores
+function C.buscar(nome, id, dono, fim, prog, donos)
   C.cancelar(dono)
   local out, pag = {}, 0
   local function pede()
-    C.pedir({ nome = nome, pag = pag, dono = dono, chave = nome .. pag .. "#" .. GetTime(), erro = function(m) fim(nil, m) end, ok = function(n, total)
+    C.pedir({ nome = nome, pag = pag, dono = dono, donos = donos, chave = nome .. pag .. "#" .. GetTime(), erro = function(m) fim(nil, m) end, ok = function(n, total)
       for i = 1, n do
         local a = C.ler(i)
         if a and (not id or a.id == id) then a.pag = pag; out[#out + 1] = a end

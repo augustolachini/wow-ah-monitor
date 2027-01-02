@@ -2,6 +2,11 @@
 
 A versão mais nova fica em cima.
 
+## 0.19.7 (02/01/2027)
+- **Vender:** quadro "Na AH agora" com cada preço, quem vende, onde o teu anúncio entra e o que mudou desde o último scan. Clicar num preço põe o teu logo abaixo dele.
+- **Vender:** um anúncio muito barato sozinho não derruba mais o sinal nem o preço sugerido.
+- **Vender:** botão Revender quando compensa comprar o barato e vender de novo.
+
 ## 0.19.6 (01/01/2027)
 - **Uso livre:** o addon agora tem licença. Use, copie, mude e compartilhe como quiser.
 

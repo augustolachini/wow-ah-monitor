@@ -27,7 +27,7 @@ SOLTOS = ("atualizador.py", "empacotar.py", "pronto.py", "repositorio.py", "Joga
 # Ordem do guia do código (CODIGO.md). O que cada arquivo faz sai do comentário do começo dele; arquivo novo sem grupo cai em "Outros".
 GRUPOS = {
     "Base e janela": "Nucleo Janela Tema Opcoes Atalho Ingles Dicas Antes",
-    "Auction House: comprar": "Lista Comprar Revender Oportunidades Parecidos Listas Bids",
+    "Auction House: comprar": "Lista Comprar Revender Oportunidades Parecidos Concorrentes Listas Bids",
     "Auction House: vender": "Vender Anuncios Oficina Desencantar",
     "Preços e contas": "Regras Scan TelaScan Consulta Vivo Historico LerPrecos",
     "Dungeons e raids": "Dungeons Posicao Melhorias Avisos Grupo",

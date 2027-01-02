@@ -4,7 +4,7 @@ Duas ferramentas gratuitas para quem joga **World of Warcraft 3.3.5a (WotLK) no 
 
 | | O que é | Onde |
 |---|---|---|
-| **dgfneer** | Addon do jogo: Auction House, dungeons e raids, perfil do personagem | [Conhecer](addon/) · [**Baixar 0.19.6**](https://github.com/augustolachini/wow-ah-monitor/raw/main/addon/dgfneer.zip) |
+| **dgfneer** | Addon do jogo: Auction House, dungeons e raids, perfil do personagem | [Conhecer](addon/) · [**Baixar 0.19.7**](https://github.com/augustolachini/wow-ah-monitor/raw/main/addon/dgfneer.zip) |
 | **Monitor AH** | Site com preços, oportunidades, carteira e perfil | [Abrir o site](https://augustolachini.github.io/wow-ah-monitor/) |
 
 ## O que dá para fazer

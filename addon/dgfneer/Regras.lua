@@ -183,13 +183,24 @@ function R.baixar(p)
   if b == 2 then return p elseif b == 3 then return p - 1 elseif b == 4 then return p * .99 elseif b == 5 then return p * .95 end
   return p < 100 and p * .99 or p * .999
 end
+-- pouca coisa muito barata na frente e o resto já no preço de sempre: esse barato não é o preço do item.
+-- devolve até qual linha vai o barato, quantas unidades tem e o preço que vem depois. Só vale se vende em um dia e ninguém ali és tu
+function R.solto(ls, x)
+  local b = x.base; if not b or x.prov then return nil end
+  for k = 1, #ls - 1 do
+    local l, n = ls[k], ls[k + 1]
+    if l.meu > 0 or l.p > b * R.BARATO or l.ac > max(1, x.v or 0) then return nil end
+    if n.p >= b * R.BARATO then if n.p >= l.p * 1.15 then return k, l.ac, n.p end; return nil end
+  end
+end
 -- por quanto anunciar: logo abaixo de um degrau, pesando quantas unidades mais baratas ficam na frente
 function R.anunciar(x, linhas)
   if #linhas == 0 then return x.alvo and x.alvo > 0 and x.alvo or x.base, 0, 0 end
   local v, teto = max(x.v or 0, .3), max(x.teto and x.teto > 0 and x.teto or (x.base or 0) * 1.5, linhas[1].p)
-  local melhor, val, fr = linhas[1], -1, 0
-  for _, l in ipairs(linhas) do
-    local f = l.ac - l.un
+  local k0, pula = R.solto(linhas, x); k0, pula = k0 or 0, pula or 0 -- o barato solto não segura o teu preço
+  local melhor, val, fr = linhas[k0 + 1], -1, 0
+  for k = k0 + 1, #linhas do
+    local l = linhas[k]; local f = l.ac - l.un - pula
     local z = l.p <= teto and l.p * math.exp(-f / (v * R.PACIENCIA)) or 0
     if z > val then melhor, val, fr = l, z, f end
   end

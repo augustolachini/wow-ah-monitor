@@ -26,6 +26,7 @@ O addon é Lua 5.1, o do cliente 3.3.5a, sem bibliotecas de terceiros. A ordem d
 | [`Revender.lua`](dgfneer/Revender.lua) | Revender: a lista do que compensa comprar e revender em um dia, com os ajustes da regra |
 | [`Oportunidades.lua`](dgfneer/Oportunidades.lua) | Oportunidades: o que comprar para revender (coisas que vendem sempre, armas e armaduras), o que criar com a tua profissão e o que vender caro |
 | [`Parecidos.lua`](dgfneer/Parecidos.lua) | Item sem histórico: o que custa a mesma peça com outros stats, o que tem de parecido à venda e se os stats combinam |
+| [`Concorrentes.lua`](dgfneer/Concorrentes.lua) | Na AH agora: quem mais vende o item escolhido em Vender, onde o teu anúncio entra na fila e se compensa comprar o barato para revender |
 | [`Listas.lua`](dgfneer/Listas.lua) | Listas de compras e buscas recentes: vários itens com o menor preço de agora numa tela só |
 | [`Bids.lua`](dgfneer/Bids.lua) | Meus bids: onde tu deu bid, se ainda está ganhando, e cobrir ou comprar dali mesmo |
 
@@ -90,6 +91,7 @@ Eles usam os preços e as texturas da máquina do autor, que não estão aqui; s
 | [`arvore.py`](testes/arvore.py) | Árvore de categorias da Auction House, aberta em cada nível |
 | [`avisos.py`](testes/avisos.py) | Avisos de boss e "não posso agir": desligados de fábrica, canal certo, inglês, tempos aprendidos, DBM |
 | [`compara_site.py`](testes/compara_site.py) | Gera outputs/cmp_tmp.json: cinco personagens, a lista do addon e o código de cada um, para comparar com o site no navegador |
+| [`concorrentes.py`](testes/concorrentes.py) | Vender: quadro Na AH agora, barato solto que não derruba o preço, e o caminho até a compra |
 | [`desencantar.py`](testes/desencantar.py) | Oficina com Tailoring e Enchanting: criar e desencantar, desencantar o que está na bag |
 | [`detalhe.py`](testes/detalhe.py) | Detalhes dentro da Auction House, menu Detalhes e o caminho Oportunidades -> AH |
 | [`dicas.py`](testes/dicas.py) | Dica completa ao passar o mouse, X que reage e os caminhos para a Auction House |

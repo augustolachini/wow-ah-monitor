@@ -8,7 +8,10 @@ local COR = { VENDER = K.acento, SEGURAR = K.roxo, TESTAR = K.ouro, NORMAL = K.m
 local NOME = D.tab({ VENDER = TR"Vender agora", SEGURAR = TR"Segurar", TESTAR = TR"Testar preço", NORMAL = TR"Preço normal", ["SEM DADOS"] = TR"Sem dados", LIVRE = TR"Ninguém vendendo" })
 -- sem histórico: diz se o preço é estimado pela mesma peça com outros stats
 local function nomeS(d) return d.s == "SEM DADOS" and (d.est and TR"Estimado" or d.p and TR"Sem histórico" or TR"Sem preço") or NOME[d.s] end
-local function sinal(x, p, n) return not p and x.base and "LIVRE" or R.bag(x, p, n) end
+local function sinal(x, ls) -- o sinal olha o preço de verdade: pula o pouco que está barato demais
+  local _, _, p = R.solto(ls, x); p = p or ls[1] and ls[1].p
+  return not p and x.base and "LIVRE" or R.bag(x, p, ls[1] and ls[#ls].ac)
+end
 local ORD = { VENDER = 1, LIVRE = 2, TESTAR = 2, NORMAL = 3, SEGURAR = 4, ["SEM DADOS"] = 5 }
 
 -- a dica do item diz se ele está preso à alma
@@ -34,8 +37,8 @@ local function lerBag()
     end
   end end
   for _, d in ipairs(o) do
-    d.x = R.info(d.id); local ls, tot = R.linhas((D.anuncios(d.id)))
-    d.p = ls[1] and ls[1].p; d.s = sinal(d.x, d.p, tot); d.npc = select(11, GetItemInfo(d.link)); d.est = D.estima(d.id); d.vale = (d.p or d.x.base or d.est or 0) * d.q
+    d.x = R.info(d.id); local ls = R.linhas((D.anuncios(d.id)))
+    d.p = ls[1] and ls[1].p; d.s = sinal(d.x, ls); d.npc = select(11, GetItemInfo(d.link)); d.est = D.estima(d.id); d.vale = (d.p or d.x.base or d.est or 0) * d.q
   end
   table.sort(o, function(a, b) if ORD[a.s] ~= ORD[b.s] then return ORD[a.s] < ORD[b.s] end; return a.vale > b.vale end)
   return o
@@ -76,6 +79,7 @@ local function calcula()
   if not sel then return end
   fichas_()
   local q, n, p, l = valores()
+  v.conc:Item(sel, linhas, p and p > 0 and p or l, q * n, buscando)
   if q >= 1 and p and l then v.pu, v.lu = p, l end
   local un = q * n
   if v.p.e:GetText() == "" and v.l.e:GetText() == "" then
@@ -184,6 +188,7 @@ local function fichas()
   v.iq:SetText((tem or q < 1) and TR"menor preço na AH" .. (v.hora and "  ·  " .. v.hora or "") or TR"Pilha de " .. q .. TR" na AH: " .. (m and D.din(m) .. H.mudo .. TR" cada|r" or TR"ninguém vende"))
   local fila, vez = preco("todos"), porPilha and math.max(1, q) or 1
   v.ex:SetText(v.mexeu and TR"Preço escrito por ti." or v.modo == "sug" and not linhas[1] and sel.est and TR"Estimado pela mesma peça com outros stats. Veja os parecidos." or EXP[v.modo] or "")
+  if not v.mexeu and v.modo == "todos" and R.solto(linhas, sel.x) then v.ex:SetText(H.ruim .. TR"Pouca coisa está barata assim. O Sugerido rende mais.|r") end
   for _, b in ipairs(v.fp) do
     local p = preco(b.k)
     local baixo = p and fila and (b.k == "normal" or b.k == "alvo") and p < fila * .99
@@ -198,16 +203,18 @@ local TXT = D.tab({ VENDER = TR"Está entre os preços mais altos dos últimos 9
   LIVRE = TR"Tu escolhe o preço. O normal e o alvo servem de guia." })
 -- o que se sabe de um item sem histórico
 function v.explica()
+  local _, un, prox = R.solto(linhas, sel.x)
+  if un then return TR"Só " .. D.num(un) .. TR" un. está a " .. D.din(sel.p) .. TR". Depois disso o preço já é " .. D.din(prox) .. TR". Não precisa baixar o teu." end
   if sel.s ~= "SEM DADOS" then return TXT[sel.s] end
   if sel.est then return TR"Com estes stats não há histórico. A mesma peça, com qualquer stat, costuma valer " .. D.din(sel.est) .. "." end
   if (sel.npc or 0) > 0 then return TR"Sem histórico e sem parecidos para comparar. O vendedor comum paga " .. D.din(sel.npc) .. TR" cada." end
   return TR"Ainda sem histórico deste item. Faça scans por alguns dias."
 end
 local function painel()
-  if not sel then v.f:Hide(); v.vz:Show(); return end
+  if not sel then v.f:Hide(); v.vz:Show(); v.conc:Item(nil); return end
   v.f:Show(); v.vz:Hide()
   linhas = R.linhas((D.anuncios(sel.id)))
-  sel.p = linhas[1] and linhas[1].p; sel.s = sinal(sel.x, sel.p, linhas[#linhas] and linhas[#linhas].ac)
+  sel.p = linhas[1] and linhas[1].p; sel.s = sinal(sel.x, linhas); sel.vale = (sel.p or sel.x.base or sel.est or 0) * sel.q
   v.ic:SetTexture(D.icone(sel.id)); v.nome:SetText(sel.nome); v.sub:SetText(TR"Tu tem " .. D.num(sel.q) .. TR" un." .. "  ·  " .. (sel.p and TR"menor na AH " .. D.din(sel.p) or TR"ninguém vendendo"))
   local c = COR[sel.s]; v.selo:SetTextColor(c[1], c[2], c[3], 1); v.selo:SetText(nomeS(sel)); v.exp:SetText((v.explica():gsub("|c%x%x%x%x%x%x%x%x", ""):gsub("|r", ""))) -- no pergaminho, a cor das moedas some
   local ok, porque = D.combinaItem(sel.link); v.comb.porque = porque; local cc = ok and K.acento or K.ruim; v.comb.t:SetTextColor(cc[1], cc[2], cc[3], 1); v.comb.t:SetText(ok == nil and "" or ok and TR"Stats combinam" or TR"Stats não combinam")
@@ -228,7 +235,7 @@ local function escolhe(d)
   if D.naAH then
     buscando = true; painel()
     D.C.buscar(d.nome, d.id, "vender", function(l) buscando = nil; local era = v.p.e:GetText(); if l then D.viu(d.id, l) end
-      if sel == d then linhas = R.linhas((D.anuncios(d.id))); if not v.mexeu then sugere() end; if v.p.e:GetText() ~= era then v.trava = GetTime() + .8 end; painel() end end)
+      if sel == d then linhas = R.linhas((D.anuncios(d.id))); if not v.mexeu then sugere() end; if v.p.e:GetText() ~= era then v.trava = GetTime() + .8 end; painel(); lista:Mostra() end end, nil, true)
   end
 end
 -- vender um item vindo da bag: arrastado para a tela ou com Alt+clique
@@ -285,10 +292,10 @@ local function acabou()
 end
 
 D.tela("vender", TR"Vender", TR"Vender o que está na bag", function(f)
-  local LW = 320
-  local c = T.quadro(f, LW, f.a, K.sup, K.linha, 12); c:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
+  local LW, CA = 320, 221
+  local c = T.quadro(f, LW, f.a - CA - 10, K.sup, K.linha, 12); c:SetPoint("TOPLEFT", f, "TOPLEFT", 0, 0)
   local t = T.texto(c, 11, K.mudo2); t:SetPoint("TOPLEFT", c, "TOPLEFT", 14, -10); t:SetText(TR"Clique, arraste para cá ou use Alt+clique na bag.")
-  lista = T.lista(c, LW - 14, f.a - 57, function() return 42 end, function(r)
+  lista = T.lista(c, LW - 14, f.a - CA - 67, function() return 42 end, function(r)
     r.ic = T.icone(r, 30); r.ic:SetPoint("LEFT", r, "LEFT", 6, 0)
     r.n = T.texto(r, 13, K.txt, "LEFT", 165); r.n:SetHeight(14); r.n:SetPoint("TOPLEFT", r, "TOPLEFT", 44, -7)
     r.s = T.texto(r, 11, K.mudo2); r.s:SetPoint("TOPLEFT", r, "TOPLEFT", 44, -24)
@@ -305,6 +312,9 @@ D.tela("vender", TR"Vender", TR"Vender o que está na bag", function(f)
   lista.vazio:SetText(TR"Nada para vender na bag.")
   lista.solta = solta; lista:EnableMouse(true); lista:SetScript("OnReceiveDrag", solta); lista:SetScript("OnMouseUp", function() if CursorHasItem() then solta() end end)
 
+  -- embaixo da bag: os concorrentes do item escolhido; clicar num preço põe o teu logo abaixo dele
+  v.conc = D.telaConcorrentes(f, LW, CA, function(p) if sel then v.mexeu = true; escreve(v.p, math.max(1, math.floor(p))); segueBid(); calcula() end end)
+  v.conc:SetPoint("BOTTOMLEFT", f, "BOTTOMLEFT", 0, 0)
   local DW = f.w - LW - 12
   local p = T.quadro(f, DW, f.a, K.sup, K.linha, 12); p:SetPoint("TOPRIGHT", f, "TOPRIGHT", 0, 0)
   p:EnableMouse(true); p:SetScript("OnReceiveDrag", solta); p:SetScript("OnMouseUp", function() if CursorHasItem() then solta() end end)
