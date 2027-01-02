@@ -97,6 +97,8 @@ def arquivos():
     for n, t in VAZIO.items():
         r[Path("dgfneer") / n] = t.encode()
     r[Path("dgfneer.zip")] = (RAIZ / "outputs/dgfneer.zip").read_bytes()
+    for f in (AQUI / "publico/img").glob("*.webp"):  # prints do jogo, só a janela: sem personagem, nome ou chat
+        r[Path("img") / f.name] = f.read_bytes()
     for n, t in paginas().items():
         if n.startswith("addon/"):
             r[Path(n[6:])] = t.encode()

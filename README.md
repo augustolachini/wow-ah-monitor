@@ -13,6 +13,8 @@ Duas ferramentas gratuitas para quem joga **World of Warcraft 3.3.5a (WotLK) no 
 - **Achar a próxima peça:** saber qual boss ou quest tem algo melhor para a tua build.
 - **Não se perder:** mapa com o caminho até cada boss em todas as dungeons e raids de vanilla, TBC e Wrath.
 
+![Mapa de uma dungeon no dgfneer, com o caminho até cada boss](addon/img/mapa.webp)
+
 ## Instalar o addon
 
 1. Feche o WoW e [baixe o `dgfneer.zip`](https://github.com/augustolachini/wow-ah-monitor/raw/main/addon/dgfneer.zip).

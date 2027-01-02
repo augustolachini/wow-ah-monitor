@@ -4,6 +4,8 @@ Addon para **World of Warcraft 3.3.5a** (Warmane, Lordaeron, Alliance e Horde). 
 
 [**Baixar o dgfneer.zip**](https://github.com/augustolachini/wow-ah-monitor/raw/main/addon/dgfneer.zip) · [Novidades](NOVIDADES.md) · [Guia do código](CODIGO.md)
 
+![Loot de uma dungeon, com o boss de cada item e quanto ele melhora a build](img/loot.webp)
+
 ## Instalar
 
 1. Feche o WoW.
@@ -27,6 +29,10 @@ Para atualizar, troque as duas pastas pelas novas. O que tu salvou continua lá.
 - **Quests:** as que faltam, quem dá e as recompensas.
 - **Onde melhorar:** as dungeons perto do teu nível que têm peça melhor do que a tua.
 - Dentro da dungeon, a tecla **M** abre o mapa com a tua posição.
+
+![Mapa com o caminho até cada boss](img/mapa.webp)
+
+![Lista das dungeons para o teu nível, com as quests que faltam](img/dungeons.webp)
 
 ### Opcionais, desligados de fábrica
 - **Avisos de boss:** o que fazer na hora do golpe. Funciona sem o DBM.
