@@ -1,4 +1,4 @@
-# dgfneer 0.19.5
+# dgfneer 0.19.6
 
 Addon para **World of Warcraft 3.3.5a** (Warmane, Lordaeron, Alliance e Horde). Auction House, dungeons e raids e perfil do personagem numa janela só, em português ou inglês.
 
@@ -60,10 +60,8 @@ Não envia nada para a internet. No jogo, o grupo vê duas coisas: um ping no mi
 **O que é "Atualizar pelo site"?**
 Um extra que traz os preços em segundos, sem escanear. Abra "Jogar com dgfneer" (Windows ou Mac), que fica na pasta do addon, deixe aberto e ligue a opção no jogo.
 
-## Créditos
+## Uso livre
 
-- Posições e quests: [AzerothCore](https://www.azerothcore.org/) (GPL).
-- Loot: AtlasLoot e AzerothCore.
-- Ideia do ping no minimapa: Advanced Maps, de [Zugbonk](https://www.zugbonk.com).
+Use, copie, mude e compartilhe como quiser. Se repassar, mantenha a mesma liberdade para os outros: é o que diz a licença, no arquivo [`LICENSE`](../LICENSE).
 
 Projeto de fã, sem ligação com a Blizzard Entertainment nem com o Warmane.

@@ -2,6 +2,9 @@
 
 A versão mais nova fica em cima.
 
+## 0.19.6 (01/01/2027)
+- **Uso livre:** o addon agora tem licença. Use, copie, mude e compartilhe como quiser.
+
 ## 0.19.5 (01/01/2027)
 - **Loot:** todos os itens da dungeon numa lista só, com boss ou quest, tipo e quanto melhora a tua build.
 - **Loot:** miniatura da melhor peça ao lado de cada boss e brilho verde no que é melhor que o teu.

@@ -169,7 +169,7 @@ D.quer("pronto", function()
   local como = TR" Abra o \"Jogar com dgfneer\" (pode ser com o jogo aberto), deixe a janela dele aberta e clique aqui de novo. A primeira vez é na pasta Interface/AddOns/dgfneer."
   if s and s.t > p.de then D.msg(TR"Dados do site atualizados: " .. date("%d/%m %H:%M", s.t) .. ", " .. D.num(s.n) .. TR" anúncios. Fale com o leiloeiro de novo.")
   elseif D.siteErro then D.msg(TR"O arquivo de preços veio incompleto." .. como)
-  elseif p.em and D.siteFalhou and D.siteFalhou >= p.em then D.msg(TR"Não deu para acessar o ah.nerfed.net agora. Seguem os preços que já estavam aqui.")
+  elseif p.em and D.siteFalhou and D.siteFalhou >= p.em then D.msg(TR"Não deu para baixar os preços agora. Seguem os preços que já estavam aqui.")
   elseif p.em and p.n >= 2 and (D.siteVisto or 0) < p.em then D.msg(TR"A busca online demorou demais. Veja se a janela do \"Jogar com dgfneer\" está aberta e clique de novo.")
   elseif D.siteVisto and time() - D.siteVisto < 1800 then D.msg(TR"Busquei online: o site ainda não tem scan mais novo" .. (s and TR" que o de " .. date("%d/%m %H:%M", s.t) or "") .. ".")
   else D.msg((s and TR"O arquivo na pasta ainda é o de " .. date("%d/%m %H:%M", s.t) .. "." or TR"Ainda não tem preços do site na pasta.") .. como) end

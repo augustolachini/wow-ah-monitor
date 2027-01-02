@@ -1,7 +1,7 @@
 """Monta outputs/dgfneer.zip: um addon só, igual para todo mundo, com o histórico de preços da nossa coleta (pasta dgfneer_historico).
 
 Leva também o último scan feito no jogo em cada facção (pronto.py): quem instala já abre com preços e oportunidades.
-O preço baixado do nerfed fica de fora: cada pessoa baixa no PC dela.
+O preço baixado fica de fora: cada pessoa baixa no PC dela.
 """
 import pathlib
 import zipfile
@@ -40,7 +40,6 @@ OPCIONAIS (vem desligados; ligue em Opcoes > Dungeons e grupo)
 - Avisos de boss (dungeons e raids): diz o que fazer na hora do golpe, com barras de tempo. Nao precisa do DBM; se tu tiver
   o DBM, avisa so onde ele nao cobre. Os tempos sao aprendidos enquanto tu joga.
 - Avisar que nao posso agir: stun, fear, silence ou sheep em ti viram um aviso em ingles para a party, raid ou battleground.
- Posicoes e quests: AzerothCore (GPL). Loot: AtlasLoot e AzerothCore. Ideia do ping do minimapa: Advanced Maps, de Zugbonk (www.zugbonk.com).
 
 Em "Opcoes" da para trocar o idioma para ingles (English).
 
@@ -52,8 +51,11 @@ Se aparecer "Falta a pasta dgfneer_historico", copie essa pasta tambem e ligue a
 Em outro reino comeca vazio e cresce no teu PC a cada dia que tu escaneia. Com 3 dias aparece o preco normal e as oportunidades.
 Nada e enviado para ninguem.
 
+USO LIVRE
+Use, copie, mude e compartilhe como quiser. Se repassar, mantenha a mesma liberdade para os outros (arquivos LICENSE e NOTICE).
+
 EXTRA, SO SE QUISER: ATUALIZAR PELO SITE
-Traz em segundos os precos de um scan ja pronto do ah.nerfed.net. Precisa de um programa aberto junto com o jogo.
+Traz em segundos os precos de um scan ja pronto. Precisa de um programa aberto junto com o jogo.
 1. Na pasta "dgfneer", abra "Jogar com dgfneer (Windows)" ou "Jogar com dgfneer (Mac)" e deixe a janela dele aberta.
    Aviso azul no Windows: Mais informacoes, Executar assim mesmo.
    Mac bloqueou: Ajustes, Privacidade e Seguranca, Abrir Mesmo Assim.
@@ -69,5 +71,9 @@ with zipfile.ZipFile(S, "w", zipfile.ZIP_DEFLATED) as z:
         z.writestr(i, VAZIO.get(f.name) or f.read_bytes())
     i = zipfile.ZipInfo("LEIA-ME.txt")  # data fixa: sem mudança, o zip sai idêntico
     i.compress_type, i.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+    for n in ("LICENSE", "NOTICE"):  # a GPL pede que os dois acompanhem cada cópia
+        k = zipfile.ZipInfo("dgfneer/" + n)
+        k.compress_type, k.external_attr = zipfile.ZIP_DEFLATED, 0o644 << 16
+        z.writestr(k, (pathlib.Path(__file__).resolve().parent / "publico" / n).read_bytes())
     z.writestr(i, LEIA.replace("\n", "\r\n"))
 print(S, S.stat().st_size // 1024, "KB")

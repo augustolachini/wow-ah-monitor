@@ -3,7 +3,7 @@
 Uso: python addon/pronto.py   (o repositorio.py chama sozinho antes de montar o zip)
 Lê o dgfneer.lua que o jogo grava ao sair ou no /reload e escreve dgfneer_historico/Scan_<facção>.lua, só se for mais novo que o que já está lá.
 Usa só os scans feitos com o addon: item, nome, pilha, bid e buyout. Vendedor e personagem não entram.
-Os anúncios baixados do ah.nerfed.net não podem ser publicados.
+Os anúncios baixados não podem ser publicados.
 """
 import re
 from pathlib import Path

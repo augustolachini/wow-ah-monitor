@@ -1,4 +1,4 @@
--- Lê o scan baixado do ah.nerfed.net (formato do Auctioneer) e deixa pronto como D.site. O vendedor não é guardado.
+-- Lê o arquivo de preços baixado e deixa pronto como D.site. O vendedor não é guardado.
 local _, D = ...
 local arq = AucScanData
 AucScanData, D.aucAntigo = D.aucAntigo, nil

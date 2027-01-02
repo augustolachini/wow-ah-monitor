@@ -1,4 +1,4 @@
--- Gerado por codigo/dungeons/gera.py. Posições e quests: AzerothCore (GPL); loot: AtlasLoot e AzerothCore; caminho e plantas calculados por nós.
+-- Gerado por codigo/dungeons/gera.py. Posições, quests, loot, plantas e caminho de cada dungeon e raid. Avisos de licença: arquivo NOTICE.
 local _, D = ...
 D.dg = {
 {id="ragefire-chasm",m=389,e=1,n="Ragefire Chasm",lo=13,hi=18,ic="Interface\\LFGFrame\\LFGIcon-RAGEFIRECHASM",ent={{"Orgrimmar",0.5323,0.4869,321}},en="1:650,45",a={{i="ragefire-chasm"}},q={5722,5723,5724,5728,5761,14356,9692},b={

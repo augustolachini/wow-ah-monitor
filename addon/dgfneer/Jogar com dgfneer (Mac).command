@@ -1,5 +1,5 @@
 #!/bin/bash
-# dgfneer: busca os preços do ah.nerfed.net, abre o WoW e continua buscando enquanto o jogo estiver aberto
+# dgfneer: busca os preços, abre o WoW e continua buscando enquanto o jogo estiver aberto
 EU="$0"; [ -L "$EU" ] && EU="$(readlink "$EU")"
 cd "$(dirname "$EU")" || exit 1
 EU="$PWD/$(basename "$EU")"
@@ -16,7 +16,7 @@ copiar() {
   printf %s "$c" | pbcopy && echo " $(date +%H:%M) Código do perfil copiado: é só colar no navegador."
 }
 baixar() {
-  echo " Buscando os preços no ah.nerfed.net..."
+  echo " Buscando os preços..."
   if curl -s -L --fail --max-time 180 -o Auc-ScanData.novo "https://ah.nerfed.net/realm/getfile?id=14&faction=2" && [ "$(wc -c < Auc-ScanData.novo)" -gt 1000000 ] && mv -f Auc-ScanData.novo Auc-ScanData.lua; then
     marca "$(date +%s)" "$(date +%s)" nil; echo " $(date +%H:%M) Preços atualizados."
   else

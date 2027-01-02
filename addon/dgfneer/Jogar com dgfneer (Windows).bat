@@ -101,7 +101,7 @@ for /f %%T in ('powershell -NoProfile -Command "[DateTimeOffset]::UtcNow.ToUnixT
 exit /b 0
 
 :baixar
-echo  Buscando os precos no ah.nerfed.net...
+echo  Buscando os precos...
 curl.exe -s -L --fail --max-time 180 -o "Auc-ScanData.novo" "%URL%"
 if errorlevel 1 goto falhou
 for %%A in ("Auc-ScanData.novo") do if %%~zA LSS 1000000 goto falhou

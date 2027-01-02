@@ -278,7 +278,7 @@ end)
 
 -- ===== relógio =====
 -- o jogo diz a que distância está o último ping do minimapa: um ping ao entrar e a diferença entre duas leituras é
--- quanto o jogador andou de verdade. Ideia vista no addon Advanced Maps, de Zugbonk (zugbonk.com).
+-- quanto o jogador andou de verdade.
 local DENTRO, FORA = { [0] = 300, 240, 180, 120, 80, 50 }, { [0] = 1400 / 3, 400, 1000 / 3, 800 / 3, 200, 400 / 3 } -- jardas que o minimapa mostra em cada zoom
 local L = { espera = 0 }; X.L = L
 local function cv(n) return tonumber(GetCVar and GetCVar(n) or "") end

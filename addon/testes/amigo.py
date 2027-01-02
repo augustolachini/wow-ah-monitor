@@ -1,6 +1,6 @@
-# PC do amigo: zip sem dados + arquivo baixado do nerfed. Uso: DGF_PASTA=<pasta dgfneer com Auc-ScanData.lua baixado> DGF_ROTEIRO=amigo.py python testar.py <saida>
+# PC do amigo: zip sem dados + arquivo de preços baixado. Uso: DGF_PASTA=<pasta dgfneer com Auc-ScanData.lua baixado> DGF_ROTEIRO=amigo.py python testar.py <saida>
 import anuncios, time
-t0 = time.time(); lua(f"local a={{}} for i=1,1 do a.D={{}} assert(loadfile({q(ad/'Auc-ScanData.lua')}))() assert(loadfile({q(ad/'LerNerfed.lua')}))('x',a.D) assert(a.D.site) end"); print(f"ler o arquivo: {time.time()-t0:.1f} s")
+t0 = time.time(); lua(f"local a={{}} for i=1,1 do a.D={{}} assert(loadfile({q(ad/'Auc-ScanData.lua')}))() assert(loadfile({q(ad/'LerPrecos.lua')}))('x',a.D) assert(a.D.site) end"); print(f"ler o arquivo: {time.time()-t0:.1f} s")
 print("Auctioneer devolvido:", lua("return tostring(AucScanData)"))
 fim, linhas, _ = anuncios.ler((ad / "Auc-ScanData.lua").read_bytes().decode("utf-8", "replace"))
 from collections import Counter

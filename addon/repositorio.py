@@ -29,7 +29,7 @@ GRUPOS = {
     "Base e janela": "Nucleo Janela Tema Opcoes Atalho Ingles Dicas Antes",
     "Auction House: comprar": "Lista Comprar Revender Oportunidades Parecidos Listas Bids",
     "Auction House: vender": "Vender Anuncios Oficina Desencantar",
-    "Preços e contas": "Regras Scan TelaScan Consulta Vivo Historico LerNerfed",
+    "Preços e contas": "Regras Scan TelaScan Consulta Vivo Historico LerPrecos",
     "Dungeons e raids": "Dungeons Posicao Melhorias Avisos Grupo",
     "Personagem": "Perfil Qr",
     "Dados, gerados por programa": "DungeonsDados PosicaoDados MelhoriasDados ControleDados Equip Receitas",
@@ -165,6 +165,8 @@ def copiar():
             if p.suffix == ".command":
                 shutil.copymode(AQUI / p, f)
     (SITE / "README.md").write_text(paginas()["README.md"], encoding="utf-8")
+    for n in ("LICENSE", "NOTICE"):
+        shutil.copyfile(AQUI / "publico" / n, SITE / n)
     return len(novo)
 
 
@@ -190,9 +192,9 @@ def lancar():
 if __name__ == "__main__":
     print(copiar(), "arquivos em", DEST)
     if "--enviar" in sys.argv:
-        git("add", "-A", "--", "addon", "README.md")
-        if git("diff", "--cached", "--quiet", "--", "addon", "README.md", check=False).returncode:
-            git("commit", "-q", "-m", f"dgfneer {versao()}", "--", "addon", "README.md")
+        git("add", "-A", "--", "addon", "README.md", "LICENSE", "NOTICE")
+        if git("diff", "--cached", "--quiet", "--", "addon", "README.md", "LICENSE", "NOTICE", check=False).returncode:
+            git("commit", "-q", "-m", f"dgfneer {versao()}", "--", "addon", "README.md", "LICENSE", "NOTICE")
         git("push", "-q", "origin", "main")
         print("Enviado: https://github.com/augustolachini/wow-ah-monitor/tree/main/addon")
         lancar()

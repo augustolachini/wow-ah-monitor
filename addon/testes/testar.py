@@ -30,7 +30,7 @@ lua("INFO={" + ",".join("[%d]={%s,%s,%d,%d,%d}" % (i, q(t), q(s), sl or 0, r or 
 REL = {1: "INVTYPE_HEAD", 2: "INVTYPE_NECK", 5: "INVTYPE_CHEST", 13: "INVTYPE_WEAPON", 17: "INVTYPE_2HWEAPON"}
 il = a.execute("select itemid,raridade,ilvl,slot from info where ilvl is not null").fetchall()
 lua("IL={" + ",".join("[%d]={%d,%d,%s}" % (i, r or 0, v or 0, q(REL.get(s, "INVTYPE_LEGS" if s else ""))) for i, r, v, s in il) + "}")
-# sufixo de verdade de cada nome ("of the Bear"), tirado do arquivo do nerfed; sem ele, inventa um por nome repetido
+# sufixo de verdade de cada nome ("of the Bear"), tirado do arquivo baixado; sem ele, inventa um por nome repetido
 nomes = {}
 for i, n, *_ in an: nomes.setdefault(i, set()).add(n)
 VARIOS = {i for i, s in nomes.items() if len(s) > 1}

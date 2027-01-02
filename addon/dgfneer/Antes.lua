@@ -1,3 +1,3 @@
--- o arquivo do nerfed usa o mesmo nome global do Auctioneer: guarda o dele e devolve depois (LerNerfed.lua)
+-- o arquivo de preços baixado usa o mesmo nome global do Auctioneer: guarda o dele e devolve depois (LerPrecos.lua)
 local _, D = ...
 D.aucAntigo, AucScanData = AucScanData, nil

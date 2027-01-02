@@ -15,7 +15,7 @@ O addon é Lua 5.1, o do cliente 3.3.5a, sem bibliotecas de terceiros. A ordem d
 | [`Atalho.lua`](dgfneer/Atalho.lua) | Dois jeitos de abrir fora da AH: o goblin no minimapa e a página em Interface > AddOns |
 | [`Ingles.lua`](dgfneer/Ingles.lua) | Textos em inglês |
 | [`Dicas.lua`](dgfneer/Dicas.lua) | Preço na dica de qualquer item e lucro na janela de profissão |
-| [`Antes.lua`](dgfneer/Antes.lua) | O arquivo do nerfed usa o mesmo nome global do Auctioneer: guarda o dele e devolve depois (LerNerfed.lua) |
+| [`Antes.lua`](dgfneer/Antes.lua) | O arquivo de preços baixado usa o mesmo nome global do Auctioneer: guarda o dele e devolve depois (LerPrecos.lua) |
 
 ## Auction House: comprar
 
@@ -48,7 +48,7 @@ O addon é Lua 5.1, o do cliente 3.3.5a, sem bibliotecas de terceiros. A ordem d
 | [`Consulta.lua`](dgfneer/Consulta.lua) | Uma fila só para falar com a Auction House: respeita o intervalo do Warmane, espera nomes atrasados e repete se falhar |
 | [`Vivo.lua`](dgfneer/Vivo.lua) | Preços sozinhos: com a AH e o dgfneer abertos, confere um item por vez enquanto a fila está livre |
 | [`Historico.lua`](dgfneer/Historico.lua) | Histórico de um item: menor preço de cada dia guardado e o que tu já anunciou dele |
-| [`LerNerfed.lua`](dgfneer/LerNerfed.lua) | Lê o scan baixado do ah.nerfed.net (formato do Auctioneer) e deixa pronto como D.site |
+| [`LerPrecos.lua`](dgfneer/LerPrecos.lua) | Lê o arquivo de preços baixado e deixa pronto como D.site |
 
 ## Dungeons e raids
 
@@ -72,7 +72,7 @@ O addon é Lua 5.1, o do cliente 3.3.5a, sem bibliotecas de terceiros. A ordem d
 | Arquivo | O que faz |
 |---|---|
 | [`DungeonsDados.lua`](dgfneer/DungeonsDados.lua) | Gerado por codigo/dungeons/gera.py |
-| [`PosicaoDados.lua`](dgfneer/PosicaoDados.lua) | Gerado por codigo/dungeons/posicao.py: chão de cada dungeon que o jogo não mapeia, calculado por nós |
+| [`PosicaoDados.lua`](dgfneer/PosicaoDados.lua) | Gerado por codigo/dungeons/posicao.py: chão de cada dungeon que o jogo não mapeia, NPCs e entradas |
 | [`MelhoriasDados.lua`](dgfneer/MelhoriasDados.lua) | Gerado por codigo/melhorias_addon.py |
 | [`ControleDados.lua`](dgfneer/ControleDados.lua) | Gerado por codigo/dungeons/controle.py: magias que tiram o controle (diferenças em base 36) |
 | [`Equip.lua`](dgfneer/Equip.lua) | Armas e armaduras: item, raridade, item level e tipo |
@@ -86,7 +86,7 @@ Eles usam os preços e as texturas da máquina do autor, que não estão aqui; s
 | Arquivo | O que faz |
 |---|---|
 | [`alinhamento.py`](testes/alinhamento.py) | Texto no centro do que se vê de cada botão, em todas as telas do visual Blizzard |
-| [`amigo.py`](testes/amigo.py) | PC do amigo: zip sem dados + arquivo baixado do nerfed |
+| [`amigo.py`](testes/amigo.py) | PC do amigo: zip sem dados + arquivo de preços baixado |
 | [`arvore.py`](testes/arvore.py) | Árvore de categorias da Auction House, aberta em cada nível |
 | [`avisos.py`](testes/avisos.py) | Avisos de boss e "não posso agir": desligados de fábrica, canal certo, inglês, tempos aprendidos, DBM |
 | [`compara_site.py`](testes/compara_site.py) | Gera outputs/cmp_tmp.json: cinco personagens, a lista do addon e o código de cada um, para comparar com o site no navegador |
