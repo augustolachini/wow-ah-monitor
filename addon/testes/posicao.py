@@ -7,7 +7,7 @@ function ENTRA(m,porta) AREA=nil if porta then INSTANCIA={'Kalimdor','none'} eve
 local T={} function PONTO(x,y,z,a) T[#T+1]={x,y,z,a} end function LIMPA() T={} end
 local function tecla(n,on) _G[n..(on and 'Start' or 'Stop')]() end
 -- anda pelos pontos; devolve jarda andada, erro, certeza a cada ~7 jardas
-function ANDA(id,meio) local d=P.porId[id] P.ala[d.m]=id P.dentro=d if meio then X.perdido() end
+function ANDA(id,meio) local d=P.porId[id] P.ala[d.m]=id P.dentro=d if TELE then X.talvez(#P.porMapa[d.m]>1 and id or nil) elseif meio then X.perdido() end
  local alvo=20 NPCS={} ALVO=nil for id,l in pairs(NS.pos[d.m].n) do for a,b,c in l:gmatch('(%-?%d+),(%-?%d+),(%-?%d+)') do NPCS[#NPCS+1]={id,tonumber(a),tonumber(b),tonumber(c)} end end
  local o,s,modo,prox={},0,'f',0 local x,y=T[1][1],T[1][2] RX,RY=x,y if not SEMPING then Minimap:PingLocation(0,0) end local function g(v) return (math.random()+math.random()+math.random()-1.5)*v end
  for i=2,#T do local t=T[i] local dx,dy=t[1]-x,t[2]-y local L=math.sqrt(dx*dx+dy*dy)
@@ -28,6 +28,7 @@ function ANDA(id,meio) local d=P.porId[id] P.ala[d.m]=id P.dentro=d if meio then
    end
    if math.random()<.004 then VELO=0 for _=1,40 do X.passo(.1) end end
   end end VELO=0 return o end""")
+if os.environ.get("DGF_TELE"): lua("TELE=true")
 if os.environ.get("DGF_SEMPING"): lua("SEMPING=true")
 if os.environ.get("DGF_DURO"): lua("""DURO=true local AL={S10=10,S30=30,S40=40} GetSpellName=function(i) return ({'S10','S30','S40'})[i] end local gi=GetSpellInfo GetSpellInfo=function(n) if AL[n] then return n,'','',0,false,0,0,0,AL[n] end return gi(n) end
 IsSpellInRange=function(n) return DIST and DIST<=AL[n]+2 and 1 or 0 end""")

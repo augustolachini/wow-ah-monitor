@@ -4,7 +4,8 @@
 local _, D = ...
 local P = D.P
 local fl, sqrt, rnd, cos, sin = math.floor, math.sqrt, math.random, math.cos, math.sin
-local N, ALF = 300, {}
+local NB, NG = 300, 2500 -- palpites: o normal, e quando não faz ideia de onde está
+local N, ALF = NB, {}
 do local k = 0; for c = 35, 126 do if c ~= 92 then ALF[c] = k; k = k + 1 end end end
 local PRESO, FURO = .012, .62
 local X = { pp = {} }; P.X = X
@@ -90,14 +91,23 @@ local function area()
 end
 -- entrou pela porta: está numa das entradas
 -- (qual: lista das portas possíveis; sem ela, todas)
-function X.entrada(qual) local l = qual and #qual > 0 and qual or G.e; local n = #l; for k = 1, N do local e = l[(k - 1) % n + 1]; volta(k, k, e[1], e[2], e[3], 5, 12) end; X.perto, X.ruim = true, 0 end
+function X.entrada(qual) N = NB; local l = qual and #qual > 0 and qual or G.e; local n = #l; for k = 1, N do local e = l[(k - 1) % n + 1]; volta(k, k, e[1], e[2], e[3], 5, 12) end; X.perto, X.ruim = true, 0 end
 -- não faz ideia: a área que o jogo diz, ou a dungeon toda
-function X.perdido() X.perto, X.ruim, X.firme = nil, 0, 0; local a = area(); if a then daArea(1, N, a) else todo(1, N) end end
+function X.perdido() N, r = NG, nil; X.perto, X.ruim, X.firme = nil, 0, 0; local a = area(); if a then daArea(1, N, a) else todo(1, N) end end
+-- chegou teleportado (Dungeon Finder, summon): com o grupo já dentro, o jogo põe ao lado dele, e não na porta
+function X.talvez(ala)
+  local d, e = ala and P.porId[ala], {}; for _, x in ipairs(G.e) do if not ala or x[4] == ala then e[#e + 1] = x end end
+  X.entrada(e); N = NG; local a = area(); local function poe(x, y) if a then daArea(x, y, a) else todo(x, y) end end; poe(NB + 1, N)
+  for k = 1, N do local p = X.pp[k]; p.p = k <= NB and .15 / NB or .85 / (N - NB)
+    if k > NB and d then for _ = 1, 30 do if X.folha(d, p.x, p.y, G.z[p.i]) then break end; poe(k, k); p.p = .85 / (N - NB) end end end
+  X.perto, X.firme = nil, 0
+end
 -- perdeu o rumo (elevador, teleporte): metade perto de onde estava, metade na área ou em todo lugar
 local function refaz()
   X.refez = (X.refez or 0) + 1; local certo = X.medido and X.perto and X.refez < 5; X.ruim, X.firme = 0, 0; if not certo then X.perto = nil end; local a = area(); local e, m = r, 0
   if certo and e and e.x then m = fl(N * .7); volta(1, m, e.x, e.y, e.z, 6, 45); return volta(m + 1, N, e.x, e.y, e.z, 40, 45) end
   if e and e.x then m = fl(N / 2); volta(1, m, e.x, e.y, e.z, 40, 60) end
+  if not certo then N = NG end
   if a then daArea(m + 1, N, a) else todo(m + 1, N) end
 end
 
@@ -107,18 +117,20 @@ local function soma(f) -- pesos que somam 1; devolve quantos palpites ainda vale
   local q = 0; for k = 1, N do local p = X.pp[k]; p.p = p.p / t; q = q + p.p * p.p end
   return 1 / q
 end
-local function sorteia() -- os fortes se repetem, os fracos somem
-  local o, u, c, j = {}, rnd() / N, X.pp[1].p, 1
-  for k = 1, N do
-    local a = u + (k - 1) / N; while a > c and j < N do j = j + 1; c = c + X.pp[j].p end
-    local p = X.pp[j]; o[k] = { x = p.x + gauss() * .35, y = p.y + gauss() * .35, i = p.i, k = p.k + gauss() * .006, v = p.v + gauss() * .006, s = p.s, o = p.o, p = 1 / N }
+local function sorteia(f) -- os fortes se repetem, os fracos somem
+  -- muitos palpites só enquanto houver muitos lugares possíveis
+  local M, V = N, N > NB and 1.2 or .35; if N > NB then M = math.max(NB, math.min(N, math.ceil((f or N / 2) * 1.5))) end
+  local o, u, c, j = {}, rnd() / M, X.pp[1].p, 1
+  for k = 1, M do
+    local a = u + (k - 1) / M; while a > c and j < N do j = j + 1; c = c + X.pp[j].p end
+    local p = X.pp[j]; o[k] = { x = p.x + gauss() * V, y = p.y + gauss() * V, i = p.i, k = p.k + gauss() * .006, v = p.v + gauss() * .006, s = p.s, o = p.o, p = 1 / M }
   end
-  X.pp = o
+  X.pp, N = o, M
 end
 -- pulo de uma vez só (charge, blink, portal dentro da dungeon), medido pelo ping
 local function salta(dx, dy)
   for k = 1, N do local p = X.pp[k]; local a, b = p.x + dx, p.y + dy; local i = piso(a, b, G.z[p.i], 9, 16); if not i then i = piso(a, b, G.z[p.i], 200, 200); p.p = p.p * .3 end; if i then p.x, p.y, p.i = a, b, i else p.p = p.p * .05 end end
-  local v = soma(); if v == 0 then refaz() elseif v < N * .55 then sorteia() end
+  local v = soma(); if v == 0 then refaz() elseif v < N * .55 then sorteia(v) end
 end
 -- anda s jardas na direção t (ex: medido pelo ping do minimapa, e não calculado)
 local function anda(s, t, ex)
@@ -152,7 +164,7 @@ local function anda(s, t, ex)
   -- quase todos na parede por muito tempo: a conta não serve mais
   if ex and r and r.x then r.x, r.y = r.x + cos(t) * s, r.y + sin(t) * s end
   X.ruim = math.max(0, (X.ruim or 0) + bate - s * .55)
-  local v = soma(); if v == 0 or X.ruim > (ex and 35 or 14) then refaz() elseif v < N * .55 then sorteia() end
+  local v = soma(); if v == 0 or X.ruim > (ex and 35 or 14) then refaz() elseif v < N * .55 then sorteia(v) end
 end
 -- o que o jogo mostra agora: nome da área e NPC parado que está selecionado
 -- distâncias que dá para medir até um NPC: interação e alcance das magias do personagem
@@ -185,7 +197,7 @@ local function ve(u)
   if t < .03 then
     if #l <= 3 and ate <= 31 and not (X.medido and X.perto) then for k = 1, N do local q = l[(k - 1) % #l + 1]; volta(k, k, q[1], q[2], q[3], ate, 8) end; X.perto = #l == 1 or X.perto else for k = 1, N do X.pp[k].p = X.pp[k].p / .35 end end
   elseif #l == 1 then X.perto = true end
-  if soma() < N * .55 then sorteia() end
+  local w = soma(); if w < N * .55 then sorteia(w) end
 end
 -- a área não é a que se pensava: o chão certo mais perto de onde estava; só depois a área inteira
 local function outra(a)
@@ -207,7 +219,7 @@ local function confere()
     -- na porta entre duas áreas o jogo demora um pouco a trocar o nome: só desiste depois de um tempo
     X.fora = a.algum and t < .03 and (X.fora or 0) + 1 or 0
     -- com o passo medido e o lugar já certo, um nome que não bate pesa pouco: pode ser falha do nosso mapa
-    if X.fora > (X.medido and X.perto and 40 or 6) then X.fora = 0; outra(a) elseif soma() < N * .55 then sorteia() end
+    if X.fora > (X.medido and X.perto and 40 or 6) then X.fora = 0; outra(a) else local w = soma(); if w < N * .55 then sorteia(w) end end
   end
   ve("target"); ve("focus"); ve("pettarget"); for i = 1, 4 do ve("party" .. i .. "target") end
   -- elevador: quem está ao pé dele pode ter subido ou descido
@@ -229,7 +241,7 @@ local function resume()
   end
   r = r or {}; r.x, r.y, r.z, r.c, r.raio = x, y, z, s, sqrt(sq / s)
   -- começou sem saber: só confia depois de alguns segundos andando com quase todos os palpites juntos
-  if not X.perto then X.firme = s > .85 and (X.firme or 0) + (GetUnitSpeed("player") > 0 and 1 or 0) or 0; if X.firme > 20 then X.perto = true end end
+  if not X.perto then X.firme = s > .85 and (X.firme or 0) + (GetUnitSpeed("player") > 0 and (N > NB * 2 and 3 or 1) or 0) or 0; if X.firme > 20 then X.perto = true end end
   if X.perto then X.teve = true end
   if s > .5 and X.perto then local t = D.db.dgPos or {}; D.db.dgPos = t; t.m, t.x, t.y, t.z = G.m, fl(x), fl(y), fl(z) end
 end
@@ -295,10 +307,10 @@ local function passo(dt)
   if mx then if md > 6 and md > v * dt * 3 then salta(mx, my) elseif md > 0 then sx, sy, s = sx + mx, sy + my, s + md end
   elseif v > 0 and GetPlayerFacing and not (UnitOnTaxi and UnitOnTaxi("player")) then local a = (GetPlayerFacing() or 0) + rumo(); sx, sy, s = sx + cos(a) * v * dt, sy + sin(a) * v * dt, s + v * dt end
   t1, t2 = t1 + dt, t2 + dt
-  if s > 1 or s > 0 and v == 0 then local d = sqrt(sx * sx + sy * sy); if d > .05 then anda(d, math.atan2(sy, sx), ex) end; s, sx, sy = 0, 0, 0 end
+  if s > (N > NB * 2 and 2.5 or 1) or s > 0 and v == 0 then local d = sqrt(sx * sx + sy * sy); if d > .05 then anda(d, math.atan2(sy, sx), ex) end; s, sx, sy = 0, 0, 0 end
   if t2 > .5 then t2 = 0; confere(); P.alaCerta() end
   if X.refez and X.refez > 0 then X.refez = math.max(0, X.refez - dt / 40) end
-  if t1 > .2 then t1 = 0; resume() end
+  if t1 > (N > NB * 2 and .6 or .2) then t1 = 0; resume() end
 end
 q:SetScript("OnUpdate", function(_, dt) passo(dt > .5 and .5 or dt) end); X.passo = passo
 D.em("UPDATE_MOUSEOVER_UNIT", function() if G then ve("mouseover") end end)
@@ -317,13 +329,16 @@ local function olhaRua(dt)
   if z and (x or 0) + (y or 0) > 0 then rua.m, rua.x, rua.y, rua.t = z[1], z[4] - y * (z[4] - z[5]), z[2] - x * (z[2] - z[3]), GetTime() end
 end
 ronda:SetScript("OnUpdate", function(_, dt) olhaRua(dt) end); X.olhaRua = olhaRua
+-- portas possíveis; segundo valor: veio teleportado (pode estar em qualquer lugar)
 local function portas()
-  local l = {}
-  if IsPartyLFG and IsPartyLFG() and convite then for _, e in ipairs(G.e) do if e[4] == convite then l[#l + 1] = e end end; if #l > 0 then return l end end
-  if not rua.t or GetTime() - rua.t > 90 then return end
-  local m, perto = 70, nil
-  for _, e in ipairs(G.e) do if e[5] == rua.m and e[6] then local q = sqrt((e[6] - rua.x) ^ 2 + (e[7] - rua.y) ^ 2); if q < m then m, perto = q, e end end end
-  return perto and { perto } or nil
+  local lfg = IsPartyLFG and IsPartyLFG()
+  if rua.t and GetTime() - rua.t <= 90 then
+    local m, perto, tem = 1e9, nil, nil
+    for _, e in ipairs(G.e) do if e[6] then tem = true; if e[5] == rua.m then local q = sqrt((e[6] - rua.x) ^ 2 + (e[7] - rua.y) ^ 2); if q < m then m, perto = q, e end end end end
+    if m < 70 then return { perto } end
+    return nil, lfg or tem and m > 300 or false
+  end
+  return nil, lfg and true or false
 end
 local function aAla(id) local d = id and P.porId[id]; if d and #P.porMapa[d.m] > 1 then P.dentro = d; P.ala[d.m] = d.id end end
 
@@ -335,11 +350,23 @@ D.em("PLAYER_ENTERING_WORLD", function()
   if not D.pos[d.m] then G, r = nil, nil; q:Hide(); return end
   if not G or G.m ~= d.m then G = abre(d.m) end
   r = nil; X.G = G; local t = D.db.dgPos
-  X.ala, X.teve = nil, nil; local l = fora and portas()
+  X.ala, X.teve = nil, nil; local l, tele; if fora then l, tele = portas() end
+  if tele and convite then l = {}; for _, e in ipairs(G.e) do if e[4] == convite then l[#l + 1] = e end end; if #l == 0 then l = nil end end
   if l then local antes = P.dentro; aAla(l[1][4]); if P.dentro ~= antes then P.chega(P.dentro, P.dif) end end -- todas as portas da lista são da mesma ala
-  if fora then X.entrada(l) elseif t and t.m == d.m then volta(1, N, t.x, t.y, t.z, 6); X.perto = true else X.perdido() end
-  rua.t, convite = nil, nil; fora = nil; resume(); L.dois = nil; X.pinga(); q:Show()
+  if tele then X.talvez(l and l[1][4]) elseif fora then X.entrada(l) elseif t and t.m == d.m then volta(1, N, t.x, t.y, t.z, 6); X.perto = true else X.perdido() end
+  rua.t, convite = nil, nil; fora = nil; resume(); L.dois = nil; X.pinga(); q:Show(); X.anota(tele and "teleporte" or fora == false and "porta" or "entrou")
 end)
+
+-- registro curto, para descobrir depois o que houve quando a posição falha (fica no dgfneer.lua do próprio jogador)
+local tl = 0
+local function anota(t)
+  local l = D.db and D.db.dgLog; if not l then if not D.db then return end; l = {}; D.db.dgLog = l end
+  local z = Minimap and Minimap.GetZoom and Minimap:GetZoom(); local a, b; if Minimap and Minimap.GetPingPosition then a, b = Minimap:GetPingPosition() end
+  l[#l + 1] = string.format("%s %s %s med=%s viu=%s d=%s z=%s i=%s o=%s rot=%s p=%.4f,%.4f v=%.1f N=%s c=%.2f perto=%s em=%s,%s ruim=%.1f [%s|%s]", date and date("%d %H:%M:%S") or "", t, tostring(G and G.m), tostring(X.medido), tostring(L.viu), tostring(L.d), tostring(z), tostring(cv("minimapInsideZoom")), tostring(cv("minimapZoom")), tostring(cv("rotateMinimap")), a or 0, b or 0, GetUnitSpeed("player") or 0, tostring(N), r and r.c or 0, tostring(X.perto), r and r.x and fl(r.x) or "?", r and r.y and fl(r.y) or "?", X.ruim or 0, GetSubZoneText and GetSubZoneText() or "", GetMinimapZoneText and GetMinimapZoneText() or "")
+  while #l > 150 do table.remove(l, 1) end
+end
+X.anota = anota
+local reg = CreateFrame("Frame"); reg:SetScript("OnUpdate", function(_, dt) if not G then return end; tl = tl + dt; if tl > 6 then tl = 0; anota("-") end end)
 
 -- ===== para o mapa =====
 function D.posAgora() return r end
@@ -367,7 +394,7 @@ end
 -- andar, x, y, raio (em parte da largura do mapa), certeza de 0 a 1
 function P.pos(d)
   if not G or not r or not r.x or not P.dentro or d.m ~= G.m or X.ala and X.ala ~= d.id then return end
-  local k, u, v, e = folha(d, r.x, r.y, r.z); if k then return k, u, v, math.max(3, r.raio) * e, X.perto and r.c or 0, (X.teve and r.c > .25 or X.lugar and r.c > .08) and not (X.perto and r.c >= .4) end
+  local k, u, v, e = folha(d, r.x, r.y, r.z); if k then return k, u, v, math.max(3, r.raio) * e, X.perto and r.c or 0, (X.teve and r.c > .25 or r.c > .5 or X.lugar and r.c > .02) and not (X.perto and r.c >= .4) end
 end
 -- dungeon com alas: descobre em qual está; devolve a ala quando ela muda
 function P.alaCerta()
@@ -395,6 +422,7 @@ function P.naAla(d)
 end
 -- "Estou aqui": a pessoa aponta no mapa
 function P.aqui(d, k, u, v)
+  X.anota("aqui antes")
   local t = G and d.m == G.m and D.posT[d.a[k].i or ""]; if not t then return end
   local y, x = (u - t[1]) / t[2], (v - t[3]) / t[4]; local l = {}
   for i = 1, G.q do local z = G.z[i]; if z >= t[5] and z < t[6] then local c = G.cel[i]; local a, b = G.x + (c % G.w + .5) * G.c, G.y + (fl(c / G.w) + .5) * G.c; if (a - x) ^ 2 + (b - y) ^ 2 < 144 then l[#l + 1] = i end end end

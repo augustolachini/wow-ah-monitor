@@ -85,7 +85,7 @@ lua("CLICA('Dungeons e grupo') assert(TEM('Mapa do dgfneer (dungeons e raids)'))
 lua("NS.abrir('dungeons') AuctionFrame:Show() evento('AUCTION_HOUSE_SHOW') rodar(1) assert(NS.aberta=='vender','a AH abre na parte dela')")
 
 # 9. posição calculada no mapa do M: seta, texto, "Estou aqui" e caminho completo ao fundo
-lua("""INSTANCIA={'Kalimdor','none'} evento('PLAYER_ENTERING_WORLD') for n,m in pairs(NS.dgMapa) do if m==230 then INSTANCIA={n,'party',1} end end evento('PLAYER_ENTERING_WORLD') assert(P.dentro.id=='blackrock-depths')
+lua("""for _=1,2 do INSTANCIA={'Kalimdor','none'} evento('PLAYER_ENTERING_WORLD') for n,m in pairs(NS.dgMapa) do if m==230 then INSTANCIA={n,'party',1} end end evento('PLAYER_ENTERING_WORLD') end assert(P.dentro.id=='blackrock-depths')
 P.abreMapa(P.dentro,P.dentro.ordem[3],false) rodar(.5) assert(TEM('Tua posição (calculada)'),'na porta já sabe') local k,u,v=P.pos(P.dentro) local e=P.dentro.en1[1] assert(math.abs(u-e[1])<.02 and math.abs(v-e[2])<.02,'entrada')""")
 lua("NS.P.X.perdido() rodar(.5) assert(TEM('Procurando onde tu está'))")
 lua("""CLICA('Estou aqui') rodar(.2) assert(TEM('Clique no mapa')) local m=dgfneerMapa.pn.m PEGA=nil for _,f in ipairs(TODOS) do if f.tipo=='Button' and f.scr.OnHide and f.scr.OnClick and not f.t and f:IsVisible() then PEGA=f end end assert(PEGA)
@@ -104,7 +104,7 @@ print("giro ok")
 lua("""NOMED={} for n,m in pairs(NS.dgMapa) do NOMED[m]=n end
 function PORTA(m,mapa,X1,Y1,lfg,nome) INSTANCIA={'Kalimdor','none'} evento('PLAYER_ENTERING_WORLD') MAPAEU=mapa local z=mapa and NS.posZ[mapa] if z then EUX=(z[2]-Y1)/(z[2]-z[3]) EUY=(z[4]-X1)/(z[4]-z[5]) else EUX,EUY=0,0 end for i=1,10 do P.X.olhaRua(.5) end
  IsPartyLFG=function() return lfg end GetLFGProposal=function() return true,1,lfg end if lfg then evento('LFG_PROPOSAL_SHOW') end INSTANCIA={NOMED[m],'party',1} evento('PLAYER_ENTERING_WORLD') do local g,e,m=P.X.G,P.X.pp[1],1e9 for i,c in ipairs(g.cel) do local q=(g.x+(c%g.w+.5)*g.c-e.x)^2+(g.y+(math.floor(c/g.w)+.5)*g.c-e.y)^2+(g.z[i]-g.z[e.i])^2 if q<m and g.a[i]>0 then m=q AREA=g.ar[g.a[i]][1] ABERTO=g.ar[g.a[i]][2] end end if AREA=='' then AREA=nil end end for i=1,8 do P.X.passo(.3) end
- assert(P.dentro.id==nome,(P.dentro and P.dentro.id or '?')..' era '..nome) local d=P.dentro assert(P.X.ala==nome,'ala') local k,u,v,_,c=P.pos(d) assert(k and c>.8,'certeza') end
+ assert(P.dentro.id==nome,(P.dentro and P.dentro.id or '?')..' era '..nome) if lfg then return end local d=P.dentro assert(P.X.ala==nome,'ala') local k,u,v,_,c=P.pos(d) assert(k and c>.8,'certeza') end
 PORTA(429,'Feralas',-3525,1066,nil,'dm-north') PORTA(429,'Feralas',-3738,934,nil,'dm-east') PORTA(429,'Feralas',-3830,1250,nil,'dm-west') PORTA(429,'Feralas',-4028,126,nil,'dm-east')
 PORTA(429,nil,0,0,38,'dm-north') PORTA(189,'Tirisfal',2878,-836,nil,'sm-armory') PORTA(189,'Tirisfal',2860,-823,nil,'sm-library') PORTA(189,'Tirisfal',2924,-800,nil,'sm-graveyard') PORTA(329,'EasternPlaguelands',3392,-3395,nil,'strat-undead')
 -- na certeza, clicar noutra ala só mostra; o texto diz onde está
@@ -128,3 +128,10 @@ lua("""PORTA(429,'Feralas',-4028,126,nil,'dm-east') local X=P.X assert(X.L.viu,'
 VELO=7 FACE=0 X.L.d=240 for i=1,10 do RY=RY+.35 X.passo(.05) end assert(X.medido,'mede') PINGA(50,50) X.passo(.05) assert(not X.medido,'ping novo: espera') for i=1,12 do RY=RY+.35 X.passo(.05) end assert(X.medido,'volta a medir')
 local gc=GetCVar GetCVar=function(n) if n=='rotateMinimap' then return '1' end return gc and gc(n) end X.passo(.05) assert(not X.medido,'girando') GetCVar=gc VELO=0""")
 print("ping ok")
+
+# Dungeon Finder com o grupo já dentro: o jogo põe ao lado dele, no meio da dungeon (print do usuário, 01/01/2027)
+lua("""P.ala={} evento('PLAYER_LEAVING_WORLD') INSTANCIA={'Kalimdor','none'} AREA=nil evento('PLAYER_ENTERING_WORLD') IsPartyLFG=function() return 1 end GetLFGProposal=function() return 1,1,34 end evento('LFG_PROPOSAL_SHOW')
+INSTANCIA={'Dire Maul','party',1} evento('PLAYER_ENTERING_WORLD') local X=P.X assert(P.dentro.id=='dm-east','ala '..P.dentro.id) assert(not X.perto,'teleportado: sem certeza') assert(#X.pp>1000,'muitos palpites '..#X.pp)
+local n=0 for _,p in ipairs(X.pp) do if (p.x+100)^2+(p.y+405)^2<1600 then n=n+1 end end assert(n>10,'procura na sala do meio '..n)
+assert(#NS.db.dgLog>0 and NS.db.dgLog[#NS.db.dgLog]:find('teleporte'),'registro') IsPartyLFG=nil GetLFGProposal=nil""")
+print("teleporte ok")
