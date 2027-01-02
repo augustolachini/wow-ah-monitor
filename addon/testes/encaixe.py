@@ -1,3 +1,4 @@
+# Convivência com as janelas do jogo.
 # janela original some e volta; vizinha (Mining) vai para o lado; faixa "Carregar agora"
 lua("""NEI=CreateFrame('Frame',nil,UIParent) NEI.w=384 NEI.h=512 NEI:SetPoint('TOPLEFT',UIParent,'TOPLEFT',840,-104) NEI:Show()
 function GetUIPanel(l) return l=='right' and NEI or l=='doublewide' and AuctionFrame or nil end

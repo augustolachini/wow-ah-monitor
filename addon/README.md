@@ -1,54 +1,63 @@
 # dgfneer 0.19.5
 
-Para instalar, baixe o `dgfneer.zip` desta pasta. O código está em `dgfneer/`.
+Addon para **World of Warcraft 3.3.5a** (Warmane, Lordaeron, Alliance e Horde). Auction House, dungeons e raids e perfil do personagem numa janela só, em português ou inglês.
 
-```text
-dgfneer - Auction House para WoW 3.3.5a (Warmane, Lordaeron, Alliance e Horde)
+[**Baixar o dgfneer.zip**](https://github.com/augustolachini/wow-ah-monitor/raw/main/addon/dgfneer.zip) · [Novidades](NOVIDADES.md) · [Guia do código](CODIGO.md)
 
-INSTALAR
+## Instalar
+
 1. Feche o WoW.
-2. Copie as pastas "dgfneer" e "dgfneer_historico" para dentro de Interface/AddOns, na pasta do WoW.
-3. Abra o jogo como sempre e fale com o leiloeiro. A janela abre sozinha. Longe da AH, digite /dgf.
+2. Copie as pastas `dgfneer` e `dgfneer_historico` para dentro de `Interface/AddOns`.
+3. Abra o jogo e fale com o leiloeiro: a janela abre sozinha. Longe da AH, digite `/dgf`.
 
-Ja vem com precos. Para ter os de agora, clique em "Escanear AH" dentro do jogo (uns 20 minutos).
+Para atualizar, troque as duas pastas pelas novas. O que tu salvou continua lá.
 
-O QUE TEM
-Auction House com filtros, bid e buyout, Meus bids, Meus anuncios, Vender,
-Listas de compras, Historico e Oportunidades. Alt+clique num item da bag abre a venda.
-No alto da janela ficam as partes: Auction House, Dungeons e Raids, Personagem e Opcoes.
+## O que ele faz
 
-DUNGEONS E RAIDS
-Todas as 58 dungeons e as 23 raids de vanilla, TBC e Wrath: mapa com o caminho ate cada boss (clique no boss e a luz anda ate ele),
-como matar, loot, quests que faltam e como chegar na entrada. Dentro da dungeon, aperte M: abre o nosso mapa.
-A seta amarela e tu. O caminho inteiro fica ao fundo, em azul; o trecho ate o boss escolhido fica por cima.
-Nas dungeons de vanilla e TBC o jogo nao informa a posicao: o dgfneer calcula pelo teu movimento. Se a seta sair do
-lugar, clique em "Estou aqui" e depois no ponto certo do mapa.
-O botao "Mapa do jogo" volta ao mapa normal.
+### Auction House
+- Busca com filtros, bid e buyout, e o preço de cada unidade ao lado do preço da pilha.
+- **Oportunidades:** o que comprar para revender, quanto gastar e quanto sobra.
+- **Vender:** preço sugerido para cada item da bag. Alt+clique no item abre a venda.
+- Meus anúncios, Meus bids, listas de compras e histórico de cada item.
+- **Oficina:** o que dá lucro criar com as tuas profissões.
 
-Em Dungeons, clique em "Onde melhorar": mostra as dungeons ate 10 niveis acima ou abaixo do teu com peca melhor do que a tua.
-Raids ficam a parte, no botao Raids.
+### Dungeons e raids
+- 58 dungeons e 23 raids, com o caminho até cada boss, como matar e como chegar na entrada.
+- **Loot:** todos os itens com boss e tipo. Brilho verde no que é melhor que o teu, para a tua build.
+- **Quests:** as que faltam, quem dá e as recompensas.
+- **Onde melhorar:** as dungeons perto do teu nível que têm peça melhor do que a tua.
+- Dentro da dungeon, a tecla **M** abre o mapa com a tua posição.
 
-OPCIONAIS (vem desligados; ligue em Opcoes > Dungeons e grupo)
-- Avisos de boss (dungeons e raids): diz o que fazer na hora do golpe, com barras de tempo. Nao precisa do DBM; se tu tiver
-  o DBM, avisa so onde ele nao cobre. Os tempos sao aprendidos enquanto tu joga.
-- Avisar que nao posso agir: stun, fear, silence ou sheep em ti viram um aviso em ingles para a party, raid ou battleground.
- Posicoes e quests: AzerothCore (GPL). Loot: AtlasLoot e AzerothCore. Ideia do ping do minimapa: Advanced Maps, de Zugbonk (www.zugbonk.com).
+### Opcionais, desligados de fábrica
+- **Avisos de boss:** o que fazer na hora do golpe. Funciona sem o DBM.
+- **Avisar que não posso agir:** conta ao grupo, em inglês, quando tu leva stun, fear, silence ou sheep.
 
-Em "Opcoes" da para trocar o idioma para ingles (English).
+Ligue em Opções > Dungeons e grupo.
 
-O HISTORICO
-Em Lordaeron, na Alliance e na Horde, ja vem tudo pronto na pasta "dgfneer_historico": o ultimo scan da AH, as oportunidades,
-o preco normal, as vendas por dia e o grafico de cada item. Nao precisa escanear para comecar.
-O alto da janela diz de quando sao os precos. Escaneie quando quiser os de agora.
-Se aparecer "Falta a pasta dgfneer_historico", copie essa pasta tambem e ligue as duas na lista de AddOns.
-Em outro reino comeca vazio e cresce no teu PC a cada dia que tu escaneia. Com 3 dias aparece o preco normal e as oportunidades.
-Nada e enviado para ninguem.
+## Perguntas comuns
 
-EXTRA, SO SE QUISER: ATUALIZAR PELO SITE
-Traz em segundos os precos de um scan ja pronto do ah.nerfed.net. Precisa de um programa aberto junto com o jogo.
-1. Na pasta "dgfneer", abra "Jogar com dgfneer (Windows)" ou "Jogar com dgfneer (Mac)" e deixe a janela dele aberta.
-   Aviso azul no Windows: Mais informacoes, Executar assim mesmo.
-   Mac bloqueou: Ajustes, Privacidade e Seguranca, Abrir Mesmo Assim.
-2. No jogo, em "Opcoes", ligue "Atualizar pelo site (extra)".
-3. Em "Atualizar precos", clique em "Atualizar pelo site". Em uns 10 segundos aparece "Carregar agora" no alto da tela.
-```
+**Preciso escanear a AH para começar?**
+Não. Em Lordaeron ele já vem com preços das duas facções. O alto da janela diz de quando são. Para ter os de agora, clique em "Escanear AH" (uns 20 minutos).
+
+**Funciona em outro reino?**
+Sim, mas começa sem preços. Depois de 3 dias com scan aparecem o preço normal e as oportunidades.
+
+**A seta do mapa está no lugar errado.**
+Nas dungeons de vanilla e TBC o jogo não informa a posição, então o addon calcula pelo teu movimento. Clique em "Estou aqui" e depois no ponto certo do mapa. Mount Hyjal e Underbog ainda são os lugares mais fracos.
+
+**Apareceu "Falta a pasta dgfneer_historico".**
+Copie também essa pasta e ligue as duas na lista de AddOns.
+
+**Ele envia alguma coisa minha?**
+Não envia nada para a internet. No jogo, o grupo vê duas coisas: um ping no minimapa ao entrar em dungeon antiga (serve para calcular a posição) e, só se tu ligar, o aviso de stun.
+
+**O que é "Atualizar pelo site"?**
+Um extra que traz os preços em segundos, sem escanear. Abra "Jogar com dgfneer" (Windows ou Mac), que fica na pasta do addon, deixe aberto e ligue a opção no jogo.
+
+## Créditos
+
+- Posições e quests: [AzerothCore](https://www.azerothcore.org/) (GPL).
+- Loot: AtlasLoot e AzerothCore.
+- Ideia do ping no minimapa: Advanced Maps, de [Zugbonk](https://www.zugbonk.com).
+
+Projeto de fã, sem ligação com a Blizzard Entertainment nem com o Warmane.

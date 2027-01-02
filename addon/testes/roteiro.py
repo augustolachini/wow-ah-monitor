@@ -1,3 +1,4 @@
+# Passeio pela Auction House: escanear, buscar, comprar e vender, tela por tela.
 lua("AuctionFrame:Show() evento('AUCTION_HOUSE_SHOW') rodar(1)"); tela("0-vazio")
 # scan por páginas (o único: getAll derruba a conexão)
 lua("NS.abrir('scan') NS.scan.iniciar() rodar(40)"); tela("9-scan")
@@ -63,7 +64,7 @@ lua("NS.scan.iniciar() rodar(10) assert(NS.scan.meio().pag>P1) NS.naAH=false rod
 lua("NS.scan.iniciar() local g=0 while NS.scan.est~='parado' and g<200000 do passo(.35) g=g+1 end assert(not NS.r.meio)"); print("continuou até o fim:", lua("return NS.scan.txt..' de '..#ANUN"))
 lua("NS.scan.iniciar() rodar(12) NS.scan.parar() local v=NS.scan.meio().t NS.r.meio.t=v-4000 assert(not NS.scan.meio()) NS.r.meio=nil")
 # shift+clique
-lua("rodar(3) NS.abrir('vender') rodar(.5) SHIFT=true ChatEdit_InsertLink('|cffffffff|Hitem:36909:0|h[Cobalt Ore]|h|r') rodar(20) SHIFT=nil"); print("shift+clique:", lua("return NS.aberta..' '..("+"(function() "+status+" end)()"+")"), "| python:", conta("nome like '%cobalt ore%'")); tela("1f-shift")
+lua("CHAT=nil rodar(3) NS.abrir('vender') rodar(.5) SHIFT=true ChatEdit_InsertLink('|cffffffff|Hitem:36909:0|h[Cobalt Ore]|h|r') rodar(20) SHIFT=nil"); print("shift+clique:", lua("return NS.aberta..' '..("+"(function() "+status+" end)()"+")"), "| python:", conta("nome like '%cobalt ore%'")); tela("1f-shift")
 lua("CHAT=true NS.abrir('oport') local l for _,f in ipairs(TODOS) do if f.tipo=='Button' and f.dado and f.dado.id and f:IsVisible() then l=f end end SHIFT=true GetItemInfo=function(i) return 'x','|Hitem:'..i..'|h[x]|h' end l.scr.OnClick(l) SHIFT=nil CHAT=nil assert(NOCHAT and NS.aberta=='oport')")
 lua("GameTooltip.link='|Hitem:%s:0|h' GameTooltip.scr.OnTooltipSetItem(GameTooltip)" % VB); print("dica:", lua("return table.concat(GameTooltip.dica or {},' / ')"))
 lua("evento('AUCTION_HOUSE_CLOSED') rodar(1)"); print("fechou:", lua("return tostring(dgfneerJanela:IsShown())"))

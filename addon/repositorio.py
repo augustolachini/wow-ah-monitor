@@ -24,6 +24,64 @@ FORA = {"site_exemplo.lua", "Site.lua", "Auc-ScanData.lua"}  # os dois últimos 
 SOLTOS = ("atualizador.py", "empacotar.py", "pronto.py", "repositorio.py", "Jogar com dgfneer.command")
 
 
+# Ordem do guia do código (CODIGO.md). O que cada arquivo faz sai do comentário do começo dele; arquivo novo sem grupo cai em "Outros".
+GRUPOS = {
+    "Base e janela": "Nucleo Janela Tema Opcoes Atalho Ingles Dicas Antes",
+    "Auction House: comprar": "Lista Comprar Revender Oportunidades Parecidos Listas Bids",
+    "Auction House: vender": "Vender Anuncios Oficina Desencantar",
+    "Preços e contas": "Regras Scan TelaScan Consulta Vivo Historico LerNerfed",
+    "Dungeons e raids": "Dungeons Posicao Melhorias Avisos Grupo",
+    "Personagem": "Perfil Qr",
+    "Dados, gerados por programa": "DungeonsDados PosicaoDados MelhoriasDados ControleDados Equip Receitas",
+}
+
+
+def resumo(f):
+    """A primeira frase do comentário que abre o arquivo"""
+    c = []
+    for l in f.read_text(encoding="utf-8").splitlines():
+        l = l.strip()
+        if not c and l.startswith('"""'):
+            l = l[3:]
+        elif re.match(r"(--|#|//)", l):
+            l = re.sub(r"^(--|#|//)+\s*", "", l)
+        elif not c:
+            return ""
+        else:
+            break
+        c.append(l)
+        if re.search(r'[.](\s|$|""")', l):
+            break
+    x = re.split(r'[.](?=\s|$|""")|"""', " ".join(c))[0].strip()
+    return (x[:1].upper() + x[1:]).replace("|", "\\|")
+
+
+def guia():
+    """CODIGO.md: o que cada arquivo faz, tirado dos próprios comentários"""
+    o = ["# Guia do código", "", "Esta página é montada por programa, a partir do comentário que abre cada arquivo.", "",
+         "O addon é Lua 5.1, o do cliente 3.3.5a, sem bibliotecas de terceiros. A ordem de carga está em [`dgfneer.toc`](dgfneer/dgfneer.toc).", ""]
+    ha = {f.stem: f for f in (AQUI / "dgfneer").glob("*.lua") if f.name not in FORA}
+    grupos = {g: [n for n in l.split() if n in ha] for g, l in GRUPOS.items()}
+    grupos["Outros"] = sorted(set(ha) - {n for l in grupos.values() for n in l})
+    for g, l in grupos.items():
+        if l:
+            o += [f"## {g}", "", "| Arquivo | O que faz |", "|---|---|", *(f"| [`{n}.lua`](dgfneer/{n}.lua) | {resumo(ha[n])} |" for n in l), ""]
+    o += ["## Testes e ferramentas", "", "Os testes rodam o addon fora do jogo: `jogo.lua` imita o cliente e `testar.py` abre as telas, clica e confere as contas.",
+          "Eles usam os preços e as texturas da máquina do autor, que não estão aqui; servem como referência de como cada parte é conferida.", "",
+          "| Arquivo | O que faz |", "|---|---|"]
+    o += [f"| [`{f.name}`](testes/{f.name}) | {resumo(f).split(' DGF_')[0]} |" for f in sorted((AQUI / "testes").glob("*.py")) if resumo(f)]
+    o += ["", "## Montar o pacote", "", "| Arquivo | O que faz |", "|---|---|", *(f"| [`{n}`]({n}) | {resumo(AQUI / n)} |" for n in SOLTOS if n.endswith(".py")), ""]
+    return "\n".join(o)
+
+
+def paginas():
+    """As páginas que se leem no GitHub: {caminho a partir da raiz do repositório: texto}. Os textos ficam em addon/publico/."""
+    le = lambda n: (AQUI / "publico" / n).read_text(encoding="utf-8").replace("{versao}", versao())
+    if f"## {versao()} " not in le("NOVIDADES.md"):
+        raise SystemExit(f"Falta contar a {versao()} em addon/publico/NOVIDADES.md")
+    return {"README.md": le("RAIZ.md"), "addon/README.md": le("ADDON.md"), "addon/NOVIDADES.md": le("NOVIDADES.md"), "addon/CODIGO.md": guia()}
+
+
 def versao():
     return re.search(r"## Version: (\S+)", (AQUI / "dgfneer/dgfneer.toc").read_text())[1]
 
@@ -35,12 +93,13 @@ def arquivos():
         p = f.relative_to(AQUI)
         if f.is_file() and f.name not in FORA and "__pycache__" not in p.parts and not f.name.startswith(".") and f.suffix not in (".novo", ".ok"):
             r[p] = f.read_bytes()
-    from empacotar import LEIA, VAZIO
+    from empacotar import VAZIO
     for n, t in VAZIO.items():
         r[Path("dgfneer") / n] = t.encode()
     r[Path("dgfneer.zip")] = (RAIZ / "outputs/dgfneer.zip").read_bytes()
-    r[Path("README.md")] = (f"# dgfneer {versao()}\n\nPara instalar, baixe o `dgfneer.zip` desta pasta. O código está em `dgfneer/`.\n\n"
-                            f"```text\n{LEIA}```\n").encode()
+    for n, t in paginas().items():
+        if n.startswith("addon/"):
+            r[Path(n[6:])] = t.encode()
     return r
 
 
@@ -103,6 +162,7 @@ def copiar():
             f.write_bytes(b)
             if p.suffix == ".command":
                 shutil.copymode(AQUI / p, f)
+    (SITE / "README.md").write_text(paginas()["README.md"], encoding="utf-8")
     return len(novo)
 
 
@@ -116,8 +176,8 @@ def git(*a, check=True):
 if __name__ == "__main__":
     print(copiar(), "arquivos em", DEST)
     if "--enviar" in sys.argv:
-        git("add", "-A", "--", "addon")
-        if git("diff", "--cached", "--quiet", "--", "addon", check=False).returncode:
-            git("commit", "-q", "-m", f"dgfneer {versao()}", "--", "addon")
+        git("add", "-A", "--", "addon", "README.md")
+        if git("diff", "--cached", "--quiet", "--", "addon", "README.md", check=False).returncode:
+            git("commit", "-q", "-m", f"dgfneer {versao()}", "--", "addon", "README.md")
         git("push", "-q", "origin", "main")
         print("Enviado: https://github.com/augustolachini/wow-ah-monitor/tree/main/addon")

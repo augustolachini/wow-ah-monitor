@@ -1,4 +1,4 @@
--- Peças visuais com as cores do site: teal na estrutura, coral no ruim, cartões arredondados.
+-- Peças visuais de todas as telas: cores, botões, listas ordenáveis e ícones, nos visuais Blizzard e dgfneer.
 local _, D = ...
 local T = {}; D.T = T
 local IMG = "Interface\\AddOns\\dgfneer\\img\\"

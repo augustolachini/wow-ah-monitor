@@ -1,3 +1,4 @@
+# Lê e grava PNG sem biblioteca.
 import zlib,struct,sys
 def ler(p):
     b=open(p,'rb').read();i=8;d=b''
