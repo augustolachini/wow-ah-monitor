@@ -1,4 +1,4 @@
-# dgfneer 0.19.7
+# dgfneer 0.19.8
 
 Addon para **World of Warcraft 3.3.5a** (Warmane, Lordaeron, Alliance e Horde). Auction House, dungeons e raids e perfil do personagem numa janela só, em português ou inglês.
 

@@ -2,6 +2,11 @@
 
 A versão mais nova fica em cima.
 
+## 0.19.8 (02/01/2027)
+- **Mapa:** passando o mouse na bola do boss aparecem os itens que ele dropa. Os que melhoram a tua build vêm primeiro, com o quanto melhoram.
+- **Vender:** o quadro "Na AH agora" diz por que não compensa revender, separa as tuas unidades das dos outros e avisa quando só tem anúncio com bid.
+- **Vender:** com um único anúncio muito barato, o preço sugerido passa a ser o normal.
+
 ## 0.19.7 (02/01/2027)
 - **Vender:** quadro "Na AH agora" com cada preço, quem vende, onde o teu anúncio entra e o que mudou desde o último scan. Clicar num preço põe o teu logo abaixo dele.
 - **Vender:** um anúncio muito barato sozinho não derruba mais o sinal nem o preço sugerido.

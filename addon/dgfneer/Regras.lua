@@ -187,17 +187,19 @@ end
 -- devolve até qual linha vai o barato, quantas unidades tem e o preço que vem depois. Só vale se vende em um dia e ninguém ali és tu
 function R.solto(ls, x)
   local b = x.base; if not b or x.prov then return nil end
-  for k = 1, #ls - 1 do
+  for k = 1, #ls do
     local l, n = ls[k], ls[k + 1]
     if l.meu > 0 or l.p > b * R.BARATO or l.ac > max(1, x.v or 0) then return nil end
+    if not n then return k, l.ac, b, true end -- não tem mais ninguém: o próximo preço é o normal
     if n.p >= b * R.BARATO then if n.p >= l.p * 1.15 then return k, l.ac, n.p end; return nil end
   end
 end
 -- por quanto anunciar: logo abaixo de um degrau, pesando quantas unidades mais baratas ficam na frente
 function R.anunciar(x, linhas)
+  local k0, pula = R.solto(linhas, x); k0, pula = k0 or 0, pula or 0 -- o barato solto não segura o teu preço
+  if k0 > 0 and k0 == #linhas then return x.base, 0, 0 end
   if #linhas == 0 then return x.alvo and x.alvo > 0 and x.alvo or x.base, 0, 0 end
   local v, teto = max(x.v or 0, .3), max(x.teto and x.teto > 0 and x.teto or (x.base or 0) * 1.5, linhas[1].p)
-  local k0, pula = R.solto(linhas, x); k0, pula = k0 or 0, pula or 0 -- o barato solto não segura o teu preço
   local melhor, val, fr = linhas[k0 + 1], -1, 0
   for k = k0 + 1, #linhas do
     local l = linhas[k]; local f = l.ac - l.un - pula

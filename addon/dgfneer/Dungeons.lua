@@ -228,7 +228,7 @@ function P.mapa(pai, w, h)
     b.t = T.texto(b, 11, K.txt, "CENTER"); b.t:SetPoint("CENTER", b, "CENTER", 0, 0)
     b.s = T.img(b, "seta", 13, K.txt); b.s:SetDrawLayer("OVERLAY"); b.s:SetPoint("CENTER", b, "CENTER", 0, 0); b.s:Hide(); b.q = T.quadro(b, 60, 19, K.fundo, K.linha2, 7); b.l = T.texto(b.q, 11, K.txt); b.l:SetPoint("CENTER", b.q, "CENTER", 0, 0); b.q:Hide()
     b:SetScript("OnEnter", function(s) GameTooltip:SetOwner(s, "ANCHOR_TOP"); GameTooltip:SetText(s.nome, 1, .82, 0)
-      if s.b then local tp = P.tipo(s.b); if tp then GameTooltip:AddLine(tp, .8, .7, 1) end; for _, x in ipairs(P.dicas(s.b)) do GameTooltip:AddLine(x, 1, 1, 1, 1) end; GameTooltip:AddLine(TR"Clique para ver o caminho até aqui.", .37, .82, .81) end; GameTooltip:Show() end)
+      if s.b then local tp = P.tipo(s.b); if tp then GameTooltip:AddLine(tp, .8, .7, 1) end; for _, x in ipairs(P.dicas(s.b)) do GameTooltip:AddLine(x, 1, 1, 1, 1) end; P.dicaLoot(GameTooltip, s.b); GameTooltip:AddLine(TR"Clique para ver o caminho até aqui.", .37, .82, .81) end; GameTooltip:Show() end)
     b:SetScript("OnLeave", function() GameTooltip:Hide() end)
     b:SetScript("OnClick", function(s) if s.vai then m:Andar(s.vai) elseif s.b and m.clicou then m.clicou(s.b) end end)
     return b
@@ -492,6 +492,39 @@ function P.tipoItem(x)
   if l == "" then local _, _, _, _, _, tipo, sub = GetItemInfo(x.id); return sub and sub ~= "" and sub or tipo or "" end
   return t and t ~= l and l .. "  " .. H.mudo .. t .. "|r" or l
 end
+-- mouse no boss: primeiro o que melhora a build em uso, com o ganho; depois o resto do que ele dropa nesta dificuldade
+local CABE = 12 -- linhas de item: mais que isso não cabe na tela
+function P.dicaLoot(tt, b)
+  local d = b.dg; local k = D.J:IsShown() and v.d == d and v.dif or P.dentro == d and P.dif or nil
+  local ve, bu, c = D.M.olha(); local bom, resto = {}, {}
+  for _, x in ipairs(P.loot(b)) do if not k or #P.difs(d) < 2 or tem(x.m, k) then
+    local u = bu and b.f ~= "e" and ve(x.id) or nil
+    if u then bom[#bom + 1] = { x = x, u = u } else resto[#resto + 1] = { x = x } end
+  end end
+  if #bom + #resto == 0 then return end
+  -- todas as dificuldades juntas: nome repetido fica só na versão melhor, e a linha diz onde cai
+  local difs = P.difs(d); local varias = not k and #difs > 1; local onde = ""
+  for _, x in ipairs(difs) do if #difs > 1 and x[1] == k then onde = " (" .. x[2] .. ")" end end; if varias then onde = TR" (todas as dificuldades)" end
+  table.sort(bom, function(p, q) if p.u.g ~= q.u.g then return p.u.g > q.u.g end; return p.x.k < q.x.k end)
+  table.sort(resto, function(p, q) local a, e = P.lugar(p.x.s) ~= "", P.lugar(q.x.s) ~= ""; if a ~= e then return a end; if p.x.q ~= q.x.q then return p.x.q > q.x.q end; return p.x.k < q.x.k end)
+  if varias then
+    local vi = {}; local function unico(l) local o = {}; for _, z in ipairs(l) do if not vi[z.x.nome] then vi[z.x.nome] = true; o[#o + 1] = z end end; return o end
+    bom = unico(bom); resto = unico(resto)
+  end
+  local n, nv = 0, UnitLevel("player") or 1
+  local function linhas(l)
+    for _, z in ipairs(l) do if n >= CABE then return end; n = n + 1
+      local x, cor = z.x, ITEM_QUALITY_COLORS[z.x.q]
+      tt:AddDoubleLine("|T" .. D.icone(x.id) .. ":16|t " .. T.raro(cor and cor.hex or "|cffffffff") .. x.nome .. "|r", (z.u and H.bom .. D.M.pct(z.u, c) .. "|r" .. (z.u.req > nv and H.mudo .. "  " .. TR"no nível " .. z.u.req .. "|r" or "") or P.tipoItem(x)) .. (varias and H.mudo .. "  " .. P.ondeCai(d, x.m) .. "|r" or ""), 1, 1, 1, .77, .79, .78)
+    end
+  end
+  tt:AddLine(" ")
+  if bu and bu.sem then tt:AddLine(TR"Sem talentos: conta pela build mais comum da classe.", .77, .79, .78) end
+  if #bom > 0 then tt:AddLine(TR"Melhora a tua build" .. onde .. ":", .37, .82, .51); linhas(bom) elseif bu then tt:AddLine(TR"Nada aqui melhora a tua build.", .77, .79, .78) end
+  if #resto > 0 and n < CABE then tt:AddLine((#bom > 0 and TR"Também dropa" or TR"Dropa") .. onde .. ":", 1, .82, 0); linhas(resto) end
+  local falta = #bom + #resto - n; if falta > 0 then tt:AddLine(TR"e mais " .. falta .. TR" em Loot e quests.", .77, .79, .78) end
+  tt:AddLine(" ")
+end
 -- o que cada boss tem de melhor para a build em uso, na dificuldade escolhida
 local function melhoras()
   local ve, b, c = D.M.olha(); v.ve, v.bu, v.co, v.up = ve, b, c, {}; if not b then return end
@@ -612,7 +645,7 @@ D.tela("dungeons", "Dungeons", "Dungeons", function(f)
     i:SetScript("OnEnter", function(s) local u = s.u; D.dicaItem(s, u.id, u.nome, nil, function(tt) v.linhaUp(tt, u, s.b) end) end); i:SetScript("OnLeave", function() GameTooltip:Hide() end); i:SetScript("OnClick", function() v.tudo = nil; v.pn.sel(i.b); v.pn.m:Mostra(v.d, i.b.rt and i.b or nil); v.loot.ini = 1; aba("loot") end)
     r.nu = T.texto(r, 12, K.acento, "RIGHT"); r.nu:SetPoint("RIGHT", r, "LEFT", 22, 0); r.n = T.texto(r, 12, K.txt, "LEFT", LARG - 48); r.n:SetHeight(13); r.n:SetPoint("LEFT", r, "LEFT", 28, 0)
     r.ti = T.texto(r, 11, K.mudo2); r.ti:SetPoint("LEFT", r, "LEFT", 6, 0)
-    r.entra = function(s) local b = s.dado.b; if b then GameTooltip:SetOwner(s, "ANCHOR_RIGHT"); GameTooltip:SetText(b.n, 1, .82, 0); for _, z in ipairs(P.dicas(b)) do GameTooltip:AddLine(z, 1, 1, 1, 1) end; GameTooltip:Show() end end
+    r.entra = function(s) local b = s.dado.b; if b then GameTooltip:SetOwner(s, "ANCHOR_RIGHT"); GameTooltip:SetText(b.n, 1, .82, 0); for _, z in ipairs(P.dicas(b)) do GameTooltip:AddLine(z, 1, 1, 1, 1) end; P.dicaLoot(GameTooltip, b); GameTooltip:Show() end end
   end, function(r, x)
     local b = x.b; local u = b and v.up and v.up[b]; if u then r.up.u, r.up.b = u, b; r.up.ic:SetTexture(D.icone(u.id)); r.up:Show() else r.up:Hide() end
     r.n:SetWidth(LARG - 48 - (u and 26 or 0)); r.ti:SetText(x.titulo or ""); r.nu:SetText(b and b.num or ""); r.n:SetText(b and (P.morto(b) and H.mudo or "") .. b.n .. (P.tipo(b) and "  " .. H.mudo .. P.tipo(b) .. "|r" or "") .. (P.morto(b) and "|r" or "") or x.tudo and TR"Todos os itens" or "")

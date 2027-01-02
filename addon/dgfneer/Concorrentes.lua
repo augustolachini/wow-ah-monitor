@@ -3,12 +3,12 @@ local _, D = ...
 local TR = D.L
 local T, K, R, H = D.T, D.T.cor, D.R, D.T.hex
 
--- de quem são os anúncios de um preço: nome, "vários" ou "-" quando o preço veio do scan, que não guarda vendedor
+-- de quem são os anúncios de um preço: nome, quantos são ou "?" quando o preço veio do scan, que não guarda vendedor
 local function quem(l)
   if l.meu == l.an then return TR"Tu", true end
   local nome, n, visto = nil, 0, {}
   for _, a in ipairs(l.lista) do if a.dono and not visto[a.dono] then visto[a.dono] = true; nome = a.dono; n = n + 1 end end
-  return n > 1 and n .. TR" vendedores" or nome or "-"
+  return n > 1 and n .. TR" vendedores" or nome or "?"
 end
 local function dica(s, l)
   GameTooltip:SetOwner(s, "ANCHOR_RIGHT"); GameTooltip:SetText(D.din(l.p) .. TR" cada", 1, 1, 1)
@@ -34,33 +34,36 @@ function D.telaConcorrentes(pai, w, a, usa)
   end, function(r, d)
     local nome, meu = nil, d.eu; if not d.eu then nome, meu = quem(d) end
     local cor = d.eu and K.ouro or meu and K.acento or K.mudo
-    r.p:SetText(D.din(d.p)); r.u:SetText(D.num(d.un)); r.d:SetText(d.eu and TR"Teu anúncio" or nome); r.d:SetTextColor(cor[1], cor[2], cor[3], 1)
-    local b = item.x.base; local k = b and R.grupo(d.p, b) or 2
+    r.p:SetText(D.din(d.p)); r.u:SetText(D.num(d.un)); r.d:SetText(d.eu and TR"Teu preço aqui" or nome); r.d:SetTextColor(cor[1], cor[2], cor[3], 1)
+    local b = item.x.base; local k = b and not d.eu and R.grupo(d.p, b) or 2
     r.n:SetText(b and (k == 1 and H.bom or k == 3 and H.ruim or H.mudo) .. math.floor(d.p / b * 100 + .5) .. "%|r" or "-")
     if d.eu then r:Fundo(K.acentof) end
     r.entra = function(s) if d.eu then GameTooltip:SetOwner(s, "ANCHOR_RIGHT"); GameTooltip:SetText(TR"Onde o teu anúncio entra com o preço escrito ao lado.", 1, 1, 1, 1, 1); GameTooltip:Show() else dica(s, d) end end
   end, function(d) if not d.eu then usa(d.meu == d.an and d.p or R.baixar(d.p)) end end)
   lis:SetPoint("TOPLEFT", c, "TOPLEFT", 7, -84)
   lis:Titulos("concorrentes", { { TR"Cada", function(d) return d.p end, 1, 7, "LEFT", TR"Preço de cada unidade." }, { TR"Un.", function(d) return d.un end, -1, 124, "RIGHT", TR"Quantas unidades estão à venda neste preço." },
-    { TR"Vendedor", function(d) return d.eu and TR"Teu anúncio" or (quem(d)) end, 1, 140, "LEFT", TR"Quem está vendendo. Passe o mouse na linha para ver cada pilha." }, { TR"Do normal", function(d) return d.p end, 1, w - 28, "RIGHT", TR"Quanto o preço é do normal de 30 dias. 100% é o próprio normal." } })
-  local av = T.texto(c, 11.5, K.mudo, "LEFT", w - 148); av:SetPoint("LEFT", c, "BOTTOMLEFT", 14, 23)
-  local b = T.botao(c, 110, 26, "", function() if item and item.vai then item.vai() end end); b:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -12, 10)
-  b.dica = TR"Abre a compra deste item, com o anúncio barato já marcado. Nada é comprado antes de tu confirmar."
+    { TR"Vendedor", function(d) return d.eu and TR"Teu preço aqui" or (quem(d)) end, 1, 140, "LEFT", TR"Quem está vendendo. Passe o mouse na linha para ver cada pilha. O scan não guarda quem vende: aí aparece ?." }, { TR"% do normal", function(d) return d.p end, 1, w - 28, "RIGHT", TR"Quanto o preço é do normal de 30 dias. 100% é o próprio normal." } })
+  local av = T.texto(c, 11.5, K.mudo, "LEFT", w - 168); av:SetPoint("LEFT", c, "BOTTOMLEFT", 14, 23)
+  local b = T.botao(c, 130, 26, TR"Comprar e revender", function() if item and item.vai then item.vai() end end); b:SetPoint("BOTTOMRIGHT", c, "BOTTOMRIGHT", -12, 10)
+  b.dica = TR"Abre o plano em Revender: o que comprar e por quanto anunciar depois. Nada é comprado antes de tu confirmar."
 
   -- s: item escolhido; ls: preços; p: preço do formulário; un: unidades que tu vai anunciar
   function c:Item(s, ls, p, un, buscando)
     if not s then
-      item = nil; l1:SetText(TR"Escolha um item para ver os concorrentes."); l2:SetText(""); hora:SetText(""); av:SetText(""); b:Hide(); lis.vazio:SetText(""); lis:Dados({}); return
+      item = nil; l1:SetText(TR"Escolha um item para ver os concorrentes."); l2:SetText(TR"Clicar num concorrente põe o teu preço logo abaixo."); hora:SetText(""); av:SetText(""); b:Hide(); lis.vazio:SetText(""); lis:Dados({}); return
     end
     local troca = not item or item.id ~= s.id
     item = { id = s.id, x = s.x }
     local lista, t, vivo = D.anuncios(s.id)
-    hora:SetText(buscando and TR"buscando..." or vivo and H.bom .. TR"ao vivo|r" or t > 0 and TR"preço de há " .. D.quando(t) or "")
-    local an, tot, gente, n = 0, 0, {}, 0
-    for _, l in ipairs(ls) do an, tot = an + l.an - l.meu, tot + l.un; for _, a in ipairs(l.lista) do if a.dono and not a.meu and not gente[a.dono] then gente[a.dono] = true; n = n + 1 end end end
-    l1:SetText(an == 0 and (#ls > 0 and TR"Só tu está vendendo." or TR"Ninguém está vendendo este item.")
-      or D.num(tot) .. TR" un. em " .. D.num(an) .. (an > 1 and TR" anúncios" or TR" anúncio") .. (n > 0 and TR" de " .. n .. (n > 1 and TR" concorrentes" or TR" concorrente") or "")
-      .. (s.x.v and s.x.v > 0 and TR" · vende " .. string.format("%.1f", s.x.v):gsub("%.", ",") .. TR" por dia" or ""))
+    hora:SetText(buscando and TR"buscando..." or vivo and H.bom .. TR"ao vivo|r" or t > 0 and (D.quando(t) == TR"agora" and TR"agora" or TR"há " .. D.quando(t)) or "")
+    tit:SetText((vivo or buscando) and TR"Na AH agora" or TR"No último scan")
+    local an, tot, gente, n, meus = 0, 0, {}, 0, 0
+    for _, l in ipairs(ls) do an = an + l.an - l.meu; for _, a in ipairs(l.lista) do local q = a.q * (a.n or 1); if a.meu then meus = meus + q else tot = tot + q end; if a.dono and not a.meu and not gente[a.dono] then gente[a.dono] = true; n = n + 1 end end end
+    local bids = 0; for _, a in ipairs(lista) do if (a.b or 0) <= 0 then bids = bids + (a.n or 1) end end
+    local dia = s.x.v or 0
+    l1:SetText(an == 0 and (bids > 0 and TR"Ninguém com buyout. Só com bid: " .. D.num(bids) .. "." or #ls > 0 and TR"Só tu está vendendo." or TR"Ninguém está vendendo este item.")
+      or D.num(tot) .. TR" un. em " .. D.num(an) .. (an > 1 and TR" anúncios" or TR" anúncio") .. (meus > 0 and TR", mais " .. D.num(meus) .. TR" tuas" or n > 0 and TR" de " .. n .. (n > 1 and TR" vendedores" or TR" vendedor") or "")
+      .. (dia > 0 and " · " .. (dia >= 20 and D.num(dia) or (string.format("%.1f", dia):gsub("%.", ","))) .. TR"/dia" or ""))
     -- o que mudou desde o último scan
     local m0, t0 = D.menorScan(s.id); local m = ls[1] and ls[1].p; local tx = ""
     if t0 > 0 and t - t0 > 1800 then
@@ -75,14 +78,17 @@ function D.telaConcorrentes(pai, w, a, usa)
     if pos then d[#d + 1] = { eu = true, p = p, un = un } end
     lis.vazio:SetText(""); lis:Dados(d, not troca)
     -- comprar o barato e revender
-    local g = D.plano(s.id, lista, D.db.cfg.cabe and GetMoney() or nil); local k, su = R.solto(ls, s.x)
+    local g = D.plano(s.id, lista, D.db.cfg.cabe and GetMoney() or nil)
     b:Hide()
     if g and g.un then
       av:SetText(TR"Compra " .. D.num(g.un) .. TR" un." .. TR" por " .. D.din(g.custo) .. ".\n" .. H.bom .. TR"Revende e lucra " .. D.din(g.lucro) .. "|r")
-      b:Texto(TR"Revender"); b:Show(); item.vai = function() D.revender(s.id, s.nome) end
-    elseif k then
-      av:SetText(TR"Só " .. D.num(su) .. TR" un. abaixo do normal."); b:Texto(TR"Comprar"); b:Show(); item.vai = function() D.verItem(s.id, s.nome, ls[1].p) end
-    else av:SetText(#ls > 0 and H.mudo .. TR"Nada barato para revender agora.|r" or "") end
+      b:Show(); item.vai = function() D.revender(s.id, s.nome) end
+    else -- por que não compensa
+      local m = ls[1]; local barato = m and m.meu < m.an and s.x.base and m.p <= s.x.base * R.BARATO; local q = g and g.motivo
+      av:SetText(#ls == 0 and "" or H.mudo .. (not s.x.base and TR"Sem histórico: não dá para saber se está barato." or not barato and TR"Nada barato para revender agora."
+        or q == "dia" and TR"Barato, mas tem mais do que vende em um dia." or q == "ouro" and TR"Barato, mas não cabe no teu ouro."
+        or q == "sem" and TR"Barato, mas sem vendas anotadas." or TR"Barato, mas revender rende menos de " .. D.db.cfg.giro.roi .. "%.") .. "|r")
+    end
   end
   c:Item(nil); return c
 end

@@ -79,7 +79,7 @@ local function calcula()
   if not sel then return end
   fichas_()
   local q, n, p, l = valores()
-  v.conc:Item(sel, linhas, p and p > 0 and p or l, q * n, buscando)
+  v.conc:Item(sel, linhas, p, q * n, buscando)
   if q >= 1 and p and l then v.pu, v.lu = p, l end
   local un = q * n
   if v.p.e:GetText() == "" and v.l.e:GetText() == "" then
@@ -98,7 +98,7 @@ local function calcula()
   v.r2:SetText(H.mudo .. TR"Depósito " .. (certo and "" or TR"de uns ") .. "|r" .. D.din(dep) .. H.mudo .. TR", volta para ti quando vende.|r")
   local fr = 0; for _, l in ipairs(linhas) do if l.p < p and l.meu < l.an then fr = l.ac end end
   local d = sel.x.v and sel.x.v > 0 and fr / sel.x.v
-  v.r3:SetText(fr == 0 and H.bom .. TR"Fica em primeiro na fila.|r" or H.mudo .. D.num(fr) .. TR" un. mais baratas na frente" .. (d and TR", uns " .. string.format("%.1f", d):gsub("%.", ",") .. TR" dias de fila" or "") .. "|r")
+  v.r3:SetText(fr == 0 and H.bom .. TR"Fica em primeiro na fila.|r" or H.mudo .. D.num(fr) .. (fr == 1 and TR" un. mais barata na frente" or TR" un. mais baratas na frente") .. (d and d < 1 and TR", menos de 1 dia de fila" or d and TR", uns " .. string.format("%.1f", d):gsub("%.", ",") .. TR" dias de fila" or "") .. "|r")
   -- preço muito abaixo do mercado: avisa e pede um segundo clique
   local ef = so and l or p
   local ref, nomeRef = sel.p, TR" do menor preço da AH"
@@ -187,7 +187,7 @@ local function fichas()
   local m = not tem and q > 0 and menor(q)
   v.iq:SetText((tem or q < 1) and TR"menor preço na AH" .. (v.hora and "  ·  " .. v.hora or "") or TR"Pilha de " .. q .. TR" na AH: " .. (m and D.din(m) .. H.mudo .. TR" cada|r" or TR"ninguém vende"))
   local fila, vez = preco("todos"), porPilha and math.max(1, q) or 1
-  v.ex:SetText(v.mexeu and TR"Preço escrito por ti." or v.modo == "sug" and not linhas[1] and sel.est and TR"Estimado pela mesma peça com outros stats. Veja os parecidos." or EXP[v.modo] or "")
+  v.ex:SetText(v.mexeu and TR"Preço escrito por ti." or v.modo == "sug" and not linhas[1] and sel.est and TR"Estimado pela mesma peça com outros stats. Veja os parecidos." or v.modo == "sug" and not linhas[1] and (sel.x.alvo or 0) > 0 and TR"Ninguém na frente: é o preço alto que o item costuma alcançar." or EXP[v.modo] or "")
   if not v.mexeu and v.modo == "todos" and R.solto(linhas, sel.x) then v.ex:SetText(H.ruim .. TR"Pouca coisa está barata assim. O Sugerido rende mais.|r") end
   for _, b in ipairs(v.fp) do
     local p = preco(b.k)
@@ -203,8 +203,8 @@ local TXT = D.tab({ VENDER = TR"Está entre os preços mais altos dos últimos 9
   LIVRE = TR"Tu escolhe o preço. O normal e o alvo servem de guia." })
 -- o que se sabe de um item sem histórico
 function v.explica()
-  local _, un, prox = R.solto(linhas, sel.x)
-  if un then return TR"Só " .. D.num(un) .. TR" un. está a " .. D.din(sel.p) .. TR". Depois disso o preço já é " .. D.din(prox) .. TR". Não precisa baixar o teu." end
+  local _, un, prox, fim = R.solto(linhas, sel.x)
+  if un then return TR"Só " .. D.num(un) .. TR" un. está a " .. D.din(sel.p) .. (fim and TR". Não tem mais ninguém, e o normal é " or TR". Depois disso o preço já é ") .. D.din(prox) .. TR". Não precisa baixar o teu." end
   if sel.s ~= "SEM DADOS" then return TXT[sel.s] end
   if sel.est then return TR"Com estes stats não há histórico. A mesma peça, com qualquer stat, costuma valer " .. D.din(sel.est) .. "." end
   if (sel.npc or 0) > 0 then return TR"Sem histórico e sem parecidos para comparar. O vendedor comum paga " .. D.din(sel.npc) .. TR" cada." end

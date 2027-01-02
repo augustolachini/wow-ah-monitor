@@ -107,6 +107,7 @@ Eles usam os preços e as texturas da máquina do autor, que não estão aqui; s
 | [`grafico.py`](testes/grafico.py) | Gráfico do histórico no detalhe do item |
 | [`icones.py`](testes/icones.py) | Desenha os ícones do menu (traço branco; a cor é dada no jogo) |
 | [`instalacao.py`](testes/instalacao.py) | Primeira instalação: nada escaneado, nada salvo |
+| [`mapa_loot.py`](testes/mapa_loot.py) | Mouse na bola do boss: drops da dificuldade certa, os que melhoram a build primeiro, e nada grande demais |
 | [`medir_print.py`](testes/medir_print.py) | Mede num print do jogo se o texto está no centro da caixa |
 | [`melhorias.py`](testes/melhorias.py) | Melhorias: peças de dungeon melhores do que as equipadas, para a build |
 | [`novo.py`](testes/novo.py) | Funções da 0.6: bids, bid com valor, várias compras, venda com bid, arrastar, cancelar cobertos, listas, histórico, dicas, opções |

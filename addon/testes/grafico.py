@@ -7,7 +7,8 @@ lua("NS.verItem(16204,'Illusion Dust') rodar(8) CLICA('Histórico')"); tela("g1-
 # os números batem com o banco, até o último scan guardado
 pts = [l.split() for l in lua("local o={} for _,x in ipairs(NS.pontos(16204)) do o[#o+1]=string.format('%d %.2f %.2f %d',x.t,x.p or 0,x.m or 0,x.q) end return table.concat(o,'\\n')").split("\n")]
 db = con.execute("select ts,buyout_min,buyout_median,quantity from historico where itemid=16204 and ts>? and buyout_min>0 order by ts", (hist - 9 * 86400,)).fetchall()
-m = {int(p[0]) // 3600: p for p in pts}
+m = {}
+for p in pts: m.setdefault(int(p[0]) // 3600, p)  # o preço de agora pode cair na mesma hora do último scan: vale o do scan
 for ts, a, b, c in db:
     p = m.get(ts // 3600); assert p, ts
     assert abs(float(p[1]) / 1e4 / a - 1) < 1e-3 and abs(float(p[2]) / 1e4 / b - 1) < 1e-3 and abs(int(p[3]) / c - 1) < .01, (p, a, b, c)
